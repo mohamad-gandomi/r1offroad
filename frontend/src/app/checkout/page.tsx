@@ -1,6 +1,6 @@
 "use client"
 
-import React, { useState } from "react"
+import React, { useState, useEffect } from "react"
 import Link from "next/link"
 import { useRouter } from "next/navigation"
 import { useCart } from "@/context/CartContext"
@@ -39,6 +39,23 @@ export default function CheckoutPage() {
   const [receiptUploaded, setReceiptUploaded] = useState(false)
   const [submitting, setSubmitting] = useState(false)
   const [cardCopied, setCardCopied] = useState(false)
+  const [checkoutError, setCheckoutError] = useState<string | null>(null)
+  const [onlineGateway, setOnlineGateway] = useState<string>("SAMAN")
+
+  useEffect(() => {
+    pccRequest<Array<{ id: string; type: string; isActive: boolean }>>("/payments/gateways")
+      .then((list) => {
+        if (!Array.isArray(list)) return
+        const preferred =
+          list.find((g) => g.id === "SAMAN" && g.isActive) ||
+          list.find((g) => g.id === "ZIBAL" && g.isActive) ||
+          list.find((g) => g.id === "ZARINPAL" && g.isActive)
+        if (preferred) setOnlineGateway(preferred.id)
+      })
+      .catch(() => {
+        // Keep SAMAN default if gateways endpoint is unreachable
+      })
+  }, [])
 
   const CARD_NUMBER = "6037-9975-1234-5678"
   const handleCopyCard = () => {
@@ -58,9 +75,11 @@ export default function CheckoutPage() {
     e.preventDefault()
     if (submitting) return
     setSubmitting(true)
+    setCheckoutError(null)
 
     let orderId = "R1-" + Math.floor(100000 + Math.random() * 900000)
     let resolvedAmount = payableAmount
+    let redirectUrlToGateway: string | null = null
 
     try {
       const pccProducts = await fetchPccProducts()
@@ -81,16 +100,22 @@ export default function CheckoutPage() {
           isLoggedIn ? user?.phone || "09121234567" : guestPhone || "09121234567"
         )
         const methodMap: Record<PaymentType, string> = {
-          gateway: "ZARINPAL",
-          card: "CARD_TO_CARD",
+          gateway: onlineGateway,
+          card: "BANK_TRANSFER",
           instore: "CASH_ON_DELIVERY",
-          snapp: "ZARINPAL",
-          torob: "ZARINPAL",
+          snapp: onlineGateway,
+          torob: onlineGateway,
         }
+        const selectedGateway = methodMap[paymentMethod] || onlineGateway
         const storedAuth = typeof window !== "undefined" ? localStorage.getItem("r1offroad_auth") : null
         const token = storedAuth ? JSON.parse(storedAuth)?.pccToken : undefined
 
-        const created = await pccRequest<{ orderNumber?: string; totalAmount?: number | string }>(
+        const created = await pccRequest<{
+          id?: string
+          orderNumber?: string
+          totalAmount?: number | string
+          guestPayment?: { token: string } | null
+        }>(
           "/orders",
           {
             method: "POST",
@@ -99,7 +124,7 @@ export default function CheckoutPage() {
               customerPhone,
               items: orderItems,
               ...(couponCode ? { couponCode } : {}),
-              paymentMethod: methodMap[paymentMethod] || "ZARINPAL",
+              paymentMethod: selectedGateway,
               shippingAddress: {
                 recipientName: selectedAddress?.recipientName || customerName,
                 phone: latinDigits(selectedAddress?.recipientPhone || customerPhone),
@@ -115,10 +140,33 @@ export default function CheckoutPage() {
         )
         if (created?.orderNumber) orderId = created.orderNumber
         if (created?.totalAmount) resolvedAmount = Number(created.totalAmount)
+
+        if (created?.id && ["SAMAN", "ZARINPAL", "ZIBAL"].includes(selectedGateway)) {
+          const initiated = await pccRequest<{
+            success: boolean
+            paymentUrl?: string
+            errorMessage?: string
+          }>(
+            "/payments/initiate",
+            {
+              method: "POST",
+              headers: created.guestPayment?.token
+                ? { "X-Order-Payment-Token": created.guestPayment.token }
+                : undefined,
+              body: JSON.stringify({
+                orderId: created.id,
+                gateway: selectedGateway,
+              }),
+            },
+            token
+          )
+          if (!initiated?.success || !initiated?.paymentUrl) {
+            throw new Error(initiated?.errorMessage || "خطا در اتصال به درگاه پرداخت بانکی")
+          }
+          redirectUrlToGateway = initiated.paymentUrl
+        }
       }
-    } catch {
-      // Fallback to local order confirmation if PCC is unreachable
-    } finally {
+
       if (typeof window !== "undefined") {
         const customerName = isLoggedIn
           ? `${user?.firstName || ""} ${user?.lastName || ""}`.trim() || "مشتری آروان آفرود"
@@ -149,9 +197,17 @@ export default function CheckoutPage() {
           })
         )
       }
-      setSubmitting(false)
+
       clearCart()
+      if (redirectUrlToGateway && typeof window !== "undefined") {
+        window.location.href = redirectUrlToGateway
+        return
+      }
       router.push(`/checkout/success?id=${orderId}&amount=${resolvedAmount}&method=${paymentMethod}`)
+    } catch (err) {
+      setCheckoutError(err instanceof Error ? err.message : "خطا در ثبت سفارش یا اتصال به درگاه پرداخت")
+    } finally {
+      setSubmitting(false)
     }
   }
 
@@ -265,7 +321,7 @@ export default function CheckoutPage() {
             >
               <ShieldCheck className={`w-4 h-4 ${paymentMethod === "gateway" ? "text-red-600" : "text-slate-400 dark:text-zinc-500"}`} />
               <span className="text-[10.5px] font-bold block">درگاه اینترنتی</span>
-              <span className="text-[8.5px] text-slate-400 dark:text-zinc-500">شاپرک / شتاب</span>
+              <span className="text-[8.5px] text-slate-400 dark:text-zinc-500">سامان کیش / شاپرک</span>
             </button>
 
             {/* 2. اسنپ‌پی اقساطی */}
@@ -421,6 +477,12 @@ export default function CheckoutPage() {
             <span className="text-red-600 text-sm font-extrabold">{formatPrice(payableAmount)} تومان</span>
           </div>
         </div>
+
+        {checkoutError && (
+          <div className="rounded-xl border border-red-300 dark:border-red-800 bg-red-50 dark:bg-red-950/40 px-3.5 py-2.5 text-xs text-red-700 dark:text-red-300 font-medium">
+            {checkoutError}
+          </div>
+        )}
 
         {/* Bottom Sticky Action Bar */}
         <div className="fixed bottom-0 left-0 right-0 z-40 flex justify-center pointer-events-none">

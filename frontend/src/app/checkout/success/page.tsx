@@ -53,11 +53,12 @@ const PAYMENT_LABELS: Record<string, string> = {
 function SuccessContent() {
   const { store } = useStoreSettings()
   const searchParams = useSearchParams()
-  const orderId = searchParams.get("id") || "R1-800171"
+  const [snapshot, setSnapshot] = useState<OrderSnapshot | null>(null)
+  const paymentState = searchParams.get("payment")
+  const isPaymentPending = paymentState === "pending"
+  const orderId = searchParams.get("id") || snapshot?.orderId || searchParams.get("orderId") || "R1-800171"
   const amountParam = parseInt(searchParams.get("amount") || "0", 10)
   const methodParam = searchParams.get("method") || "gateway"
-
-  const [snapshot, setSnapshot] = useState<OrderSnapshot | null>(null)
   const [copiedOrder, setCopiedOrder] = useState(false)
   const [copiedCard, setCopiedCard] = useState(false)
   const [receiptFile, setReceiptFile] = useState<string | null>(null)
@@ -203,17 +204,21 @@ function SuccessContent() {
       </div>
 
       {/* 1. Hero Thank You Card (Don't Make Me Think) */}
-      <div className="rounded-3xl border border-emerald-500/30 bg-gradient-to-b from-emerald-950/30 to-zinc-900/95 p-5 text-center space-y-3.5 shadow-sm print:hidden">
-        <div className="w-16 h-16 rounded-full bg-emerald-500/15 border-2 border-emerald-500 text-emerald-400 flex items-center justify-center mx-auto shadow-[0_0_24px_rgba(16,185,129,0.25)]">
+      <div className={`rounded-3xl border p-5 text-center space-y-3.5 shadow-sm print:hidden ${isPaymentPending ? "border-amber-500/40 bg-gradient-to-b from-amber-950/30 to-zinc-900/95" : "border-emerald-500/30 bg-gradient-to-b from-emerald-950/30 to-zinc-900/95"}`}>
+        <div className={`w-16 h-16 rounded-full border-2 flex items-center justify-center mx-auto ${isPaymentPending ? "bg-amber-500/15 border-amber-500 text-amber-400" : "bg-emerald-500/15 border-emerald-500 text-emerald-400 shadow-[0_0_24px_rgba(16,185,129,0.25)]"}`}>
           <CheckCircle2 className="w-8 h-8" />
         </div>
 
         <div className="space-y-1">
-          <h2 className="text-[17px] font-black text-white">سفارش شما با موفقیت ثبت شد</h2>
+          <h2 className="text-[17px] font-black text-white">
+            {isPaymentPending ? "پرداخت آنلاین تکمیل نشد" : "سفارش شما با موفقیت ثبت شد"}
+          </h2>
           <p className="text-[11.5px] text-zinc-300 leading-relaxed max-w-xs mx-auto">
-            {methodParam === "card"
-              ? "برای نهایی شدن ارسال، لطفاً مبلغ فاکتور را کارت‌به‌کارت کرده و تصویر فیش را در پایین بارگذاری کنید."
-              : "سفارش شما در صف آماده‌سازی انبار قرار گرفت و کد رهگیری برایتان پیامک خواهد شد."}
+            {isPaymentPending
+              ? "در صورتی که مبلغی از حساب شما کسر شده باشد، حداکثر تا ۷۲ ساعت به صورت خودکار به حسابتان بازگشت داده می‌شود."
+              : methodParam === "card"
+                ? "برای نهایی شدن ارسال، لطفاً مبلغ فاکتور را کارت‌به‌کارت کرده و تصویر فیش را در پایین بارگذاری کنید."
+                : "سفارش شما در صف آماده‌سازی انبار قرار گرفت و کد رهگیری برایتان پیامک خواهد شد."}
           </p>
         </div>
 
