@@ -1,0 +1,53 @@
+import type { Metadata, Viewport } from "next"
+import "./globals.css"
+import { AppShell } from "@/components/layout/AppShell"
+import { BottomNav } from "@/components/layout/BottomNav"
+import { ToasterProvider } from "@/components/ui/ToasterProvider"
+import { CartProvider } from "@/context/CartContext"
+import { AuthProvider } from "@/context/AuthContext"
+import { ThemeProvider } from "@/context/ThemeContext"
+import { StoreSettingsProvider } from "@/context/StoreSettingsContext"
+
+export const viewport: Viewport = {
+  width: "device-width",
+  initialScale: 1,
+  maximumScale: 5,
+  themeColor: "#09090b",
+}
+
+export const metadata: Metadata = {
+  title: "آروان آفرود | فروشگاه تخصصی تجهیزات کمپینگ، کوه‌نوردی و آفرود (R1)",
+  description:
+    "مرجع تخصصی خرید چادر سقفی آفرود، تجهیزات ریکاوری، تسمه، پمپ باد دو سیلندر، یخچال خودرویی، کیسه‌خواب پر و لوازم شب‌مانی در طبیعت.",
+  icons: {
+    icon: "/icon.png?v=2",
+    shortcut: "/favicon.ico?v=2",
+    apple: "/apple-icon.png?v=2",
+  },
+}
+
+export default function RootLayout({
+  children,
+}: Readonly<{
+  children: React.ReactNode
+}>) {
+  return (
+    <html lang="fa" dir="rtl" className="dark">
+      <body className="min-h-screen bg-[#f1f5f9] dark:bg-[#09090b] font-sans antialiased text-slate-800 dark:text-zinc-100 transition-colors duration-200">
+        <ThemeProvider>
+          <AuthProvider>
+            <StoreSettingsProvider>
+              <CartProvider>
+                <AppShell>
+                  {children}
+                </AppShell>
+                <BottomNav />
+                <ToasterProvider />
+              </CartProvider>
+            </StoreSettingsProvider>
+          </AuthProvider>
+        </ThemeProvider>
+      </body>
+    </html>
+  )
+}

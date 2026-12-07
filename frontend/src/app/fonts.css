@@ -1,0 +1,98 @@
+/* IRANSansXFaNum - Persian Numerals */
+@font-face {
+  font-family: 'IRANSansXFaNum';
+  font-style: normal;
+  font-weight: 300;
+  font-display: swap;
+  src: url('/fonts/IRANSansXFaNum-Light.woff2') format('woff2');
+}
+
+@font-face {
+  font-family: 'IRANSansXFaNum';
+  font-style: normal;
+  font-weight: 400;
+  font-display: swap;
+  src: url('/fonts/IRANSansXFaNum-Regular.woff2') format('woff2');
+}
+
+@font-face {
+  font-family: 'IRANSansXFaNum';
+  font-style: normal;
+  font-weight: 500;
+  font-display: swap;
+  src: url('/fonts/IRANSansXFaNum-Medium.woff2') format('woff2');
+}
+
+@font-face {
+  font-family: 'IRANSansXFaNum';
+  font-style: normal;
+  font-weight: 600;
+  font-display: swap;
+  src: url('/fonts/IRANSansXFaNum-DemiBold.woff2') format('woff2');
+}
+
+@font-face {
+  font-family: 'IRANSansXFaNum';
+  font-style: normal;
+  font-weight: 700;
+  font-display: swap;
+  src: url('/fonts/IRANSansXFaNum-Bold.woff2') format('woff2');
+}
+
+@font-face {
+  font-family: 'IRANSansXFaNum';
+  font-style: normal;
+  font-weight: 900;
+  font-display: swap;
+  src: url('/fonts/IRANSansXFaNum-Black.woff2') format('woff2');
+}
+
+/* IRANSansX - Standard */
+@font-face {
+  font-family: 'IRANSansX';
+  font-style: normal;
+  font-weight: 400;
+  font-display: swap;
+  src: url('/fonts/IRANSansX-Regular.woff2') format('woff2');
+}
+
+@font-face {
+  font-family: 'IRANSansX';
+  font-style: normal;
+  font-weight: 600;
+  font-display: swap;
+  src: url('/fonts/IRANSansX-DemiBold.woff2') format('woff2');
+}
+
+@font-face {
+  font-family: 'IRANSansX';
+  font-style: normal;
+  font-weight: 700;
+  font-display: swap;
+  src: url('/fonts/IRANSansX-Bold.woff2') format('woff2');
+}
+
+/* Morabba Pro - Display Headings */
+@font-face {
+  font-family: 'Morabba';
+  font-style: normal;
+  font-weight: 400;
+  font-display: swap;
+  src: url('/fonts/Morabba-Regular.woff2') format('woff2');
+}
+
+@font-face {
+  font-family: 'Morabba';
+  font-style: normal;
+  font-weight: 500;
+  font-display: swap;
+  src: url('/fonts/Morabba-Medium.woff2') format('woff2');
+}
+
+@font-face {
+  font-family: 'Morabba';
+  font-style: normal;
+  font-weight: 700;
+  font-display: swap;
+  src: url('/fonts/Morabba-Bold.woff2') format('woff2');
+}

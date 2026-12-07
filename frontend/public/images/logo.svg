@@ -1,0 +1,27 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 240 60" fill="none">
+  <defs>
+    <linearGradient id="gradOrange" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#FB923C"/>
+      <stop offset="100%" stop-color="#EA580C"/>
+    </linearGradient>
+    <linearGradient id="gradNavy" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#1E293B"/>
+      <stop offset="100%" stop-color="#0F172A"/>
+    </linearGradient>
+  </defs>
+  <!-- Bottle Icon Motif -->
+  <g transform="translate(10, 6)">
+    <!-- Cap -->
+    <rect x="18" y="2" width="12" height="6" rx="2" fill="url(#gradOrange)"/>
+    <!-- Neck -->
+    <rect x="20" y="8" width="8" height="4" fill="#94A3B8"/>
+    <!-- Bottle Body -->
+    <path d="M12 14 C12 12, 16 12, 20 12 L28 12 C32 12, 36 12, 36 14 L38 38 C38 43, 34 46, 29 46 L19 46 C14 46, 10 43, 10 38 Z" fill="url(#gradNavy)"/>
+    <!-- Liquid / Glass Glow -->
+    <path d="M14 26 C18 24, 30 28, 34 26 L35 38 C35 41, 32 43, 28 43 L20 43 C16 43, 13 41, 13 38 Z" fill="url(#gradOrange)" opacity="0.85"/>
+    <circle cx="24" cy="34" r="3" fill="#FFFFFF" opacity="0.6"/>
+  </g>
+  <!-- Brand Text -->
+  <text x="65" y="32" font-family="IRANSansXFaNum, Tahoma, sans-serif" font-weight="900" font-size="22" fill="#0F172A">فـاطیما پَـت</text>
+  <text x="65" y="48" font-family="IRANSansXFaNum, Tahoma, sans-serif" font-weight="500" font-size="11" fill="#EA580C">تولید و تأمین تخصصی انواع بطری پلاستیکی</text>
+</svg>

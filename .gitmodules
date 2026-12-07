@@ -1,0 +1,4 @@
+[submodule "pcc"]
+	path = pcc
+	url = https://github.com/mohamad-gandomi/persian-commerce-core.git
+	branch = main
