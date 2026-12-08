@@ -1,6 +1,6 @@
 "use client"
 
-import React, { useState } from "react"
+import React, { useEffect, useRef, useState } from "react"
 import Link from "next/link"
 import { ChevronRight, Info, Check, CheckCircle2, User } from "lucide-react"
 import { useAuth } from "@/context/AuthContext"
@@ -24,29 +24,69 @@ const PERSIAN_MONTHS = [
 const PERSIAN_YEARS = Array.from({ length: 70 }, (_, i) => 1402 - i)
 const PERSIAN_DAYS = Array.from({ length: 31 }, (_, i) => String(i + 1).padStart(2, "0"))
 
+function parseJalaliBirthDate(value?: string | null): [string, string, string] {
+  if (!value) return ["", "", ""]
+  const trimmed = value.trim()
+  const jalaliMatch = /^(\d{4})\/(\d{1,2})\/(\d{1,2})$/.exec(trimmed)
+  if (jalaliMatch) {
+    return [jalaliMatch[1], jalaliMatch[2].padStart(2, "0"), jalaliMatch[3].padStart(2, "0")]
+  }
+  const date = new Date(trimmed)
+  if (Number.isNaN(date.getTime())) return ["", "", ""]
+  const parts = Object.fromEntries(
+    new Intl.DateTimeFormat("en-US-u-ca-persian", {
+      timeZone: "UTC",
+      year: "numeric",
+      month: "numeric",
+      day: "numeric",
+    })
+      .formatToParts(date)
+      .map((item) => [item.type, item.value])
+  )
+  if (!parts.year || !parts.month || !parts.day) return ["", "", ""]
+  return [parts.year, parts.month.padStart(2, "0"), parts.day.padStart(2, "0")]
+}
+
 export default function PersonalInfoPage() {
   const { user, completeProfile } = useAuth()
+  const [initYear, initMonth, initDay] = parseJalaliBirthDate(user?.birthDate)
 
-  const [firstName, setFirstName] = useState(user?.firstName || "محمد")
-  const [lastName, setLastName] = useState(user?.lastName || "گندمی")
-  const [phone] = useState(user?.phone || "۰۹۳۵ ۵۳۹ ۶۸۰۴")
-  const [birthYear, setBirthYear] = useState("1373")
-  const [birthMonth, setBirthMonth] = useState("11")
-  const [birthDay, setBirthDay] = useState("06")
-  const [nationalId, setNationalId] = useState(user?.nationalId || "۰۹۲۳۱۴۵۴۸۶")
-  const [workshopName, setWorkshopName] = useState(user?.workshopName || "تجهیزات سفر و آفرود")
+  const [firstName, setFirstName] = useState(user?.firstName && user.firstName !== "Customer" ? user.firstName : "")
+  const [lastName, setLastName] = useState(user?.lastName || "")
+  const phone = user?.phone || ""
+  const [birthYear, setBirthYear] = useState(initYear)
+  const [birthMonth, setBirthMonth] = useState(initMonth)
+  const [birthDay, setBirthDay] = useState(initDay)
+  const [nationalId, setNationalId] = useState(user?.nationalId || "")
+  const [workshopName, setWorkshopName] = useState(user?.workshopName || "")
   const [isSaved, setIsSaved] = useState(false)
+  const syncedUserRef = useRef(false)
+
+  useEffect(() => {
+    if (!user || syncedUserRef.current) return
+    syncedUserRef.current = true
+    const [y, m, d] = parseJalaliBirthDate(user.birthDate)
+    if (user.firstName && user.firstName !== "Customer") setFirstName(user.firstName)
+    if (user.lastName) setLastName(user.lastName)
+    if (y && m && d) {
+      setBirthYear(y)
+      setBirthMonth(m)
+      setBirthDay(d)
+    }
+    if (user.nationalId) setNationalId(user.nationalId)
+    if (user.workshopName) setWorkshopName(user.workshopName)
+  }, [user])
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault()
     const birthDate =
       birthYear && birthMonth && birthDay ? `${birthYear}/${birthMonth}/${birthDay}` : undefined
     completeProfile({
-      firstName,
-      lastName,
+      firstName: firstName.trim(),
+      lastName: lastName.trim(),
       birthDate,
-      nationalId,
-      workshopName: workshopName || undefined,
+      nationalId: nationalId.trim() || undefined,
+      workshopName: workshopName.trim() || undefined,
     })
     setIsSaved(true)
     setTimeout(() => setIsSaved(false), 3000)
@@ -136,6 +176,7 @@ export default function PersonalInfoPage() {
               onChange={(e) => setBirthDay(e.target.value)}
               className="h-11 px-2 text-xs bg-zinc-950 border border-zinc-800 rounded-xl text-zinc-100 focus:border-red-600 outline-none text-center"
             >
+              <option value="">روز</option>
               {PERSIAN_DAYS.map((d) => (
                 <option key={d} value={d}>
                   {toPersianDigits(d)}
@@ -147,6 +188,7 @@ export default function PersonalInfoPage() {
               onChange={(e) => setBirthMonth(e.target.value)}
               className="h-11 px-2 text-xs bg-zinc-950 border border-zinc-800 rounded-xl text-zinc-100 focus:border-red-600 outline-none text-center"
             >
+              <option value="">ماه</option>
               {PERSIAN_MONTHS.map((m) => (
                 <option key={m.value} value={m.value}>
                   {m.label}
@@ -158,6 +200,7 @@ export default function PersonalInfoPage() {
               onChange={(e) => setBirthYear(e.target.value)}
               className="h-11 px-2 text-xs bg-zinc-950 border border-zinc-800 rounded-xl text-zinc-100 focus:border-red-600 outline-none text-center"
             >
+              <option value="">سال</option>
               {PERSIAN_YEARS.map((y) => (
                 <option key={y} value={String(y)}>
                   {toPersianDigits(y)}
@@ -165,9 +208,11 @@ export default function PersonalInfoPage() {
               ))}
             </select>
           </div>
-          <span className="text-[10px] text-emerald-400 mt-1 block">
-            ✓ فرمت صحیح است: {toPersianDigits(`${birthYear}/${birthMonth}/${birthDay}`)}
-          </span>
+          {birthYear && birthMonth && birthDay && (
+            <span className="text-[10px] text-emerald-400 mt-1 block">
+              ✓ فرمت صحیح است: {toPersianDigits(`${birthYear}/${birthMonth}/${birthDay}`)}
+            </span>
+          )}
         </div>
 
         {/* National ID */}

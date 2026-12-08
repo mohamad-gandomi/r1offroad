@@ -1,6 +1,6 @@
 "use client"
 
-import React, { useState, useEffect } from "react"
+import React, { useState, useEffect, useRef } from "react"
 import Link from "next/link"
 import { useRouter } from "next/navigation"
 import { useCart } from "@/context/CartContext"
@@ -26,6 +26,12 @@ import {
   Check,
 } from "lucide-react"
 
+function generateIdempotencyKey(): string {
+  const bytes = new Uint8Array(32)
+  crypto.getRandomValues(bytes)
+  return Array.from(bytes, (b) => b.toString(16).padStart(2, "0")).join("")
+}
+
 export default function CheckoutPage() {
   const router = useRouter()
   const { subtotal, totalSavings, items, clearCart, couponCode, couponDiscountPercent, couponSavings, finalPayable } = useCart()
@@ -41,6 +47,7 @@ export default function CheckoutPage() {
   const [cardCopied, setCardCopied] = useState(false)
   const [checkoutError, setCheckoutError] = useState<string | null>(null)
   const [onlineGateway, setOnlineGateway] = useState<string>("SAMAN")
+  const idempotencyRef = useRef<{ payload: string; key: string } | null>(null)
 
   useEffect(() => {
     pccRequest<Array<{ id: string; type: string; isActive: boolean }>>("/payments/gateways")
@@ -110,6 +117,28 @@ export default function CheckoutPage() {
         const storedAuth = typeof window !== "undefined" ? localStorage.getItem("r1offroad_auth") : null
         const token = storedAuth ? JSON.parse(storedAuth)?.pccToken : undefined
 
+        const payload = JSON.stringify({
+          customerName,
+          customerPhone,
+          items: orderItems,
+          ...(couponCode ? { couponCode } : {}),
+          paymentMethod: selectedGateway,
+          shippingAddress: {
+            recipientName: selectedAddress?.recipientName || customerName,
+            phone: latinDigits(selectedAddress?.recipientPhone || customerPhone),
+            street: activeAddressText,
+            city: "تهران",
+            province: "تهران",
+            postalCode: selectedAddress?.postalCode || "1968613111",
+            country: "Iran",
+          },
+        })
+        const idempotencyKey =
+          idempotencyRef.current?.payload === payload
+            ? idempotencyRef.current.key
+            : generateIdempotencyKey()
+        idempotencyRef.current = { payload, key: idempotencyKey }
+
         const created = await pccRequest<{
           id?: string
           orderNumber?: string
@@ -119,22 +148,8 @@ export default function CheckoutPage() {
           "/orders",
           {
             method: "POST",
-            body: JSON.stringify({
-              customerName,
-              customerPhone,
-              items: orderItems,
-              ...(couponCode ? { couponCode } : {}),
-              paymentMethod: selectedGateway,
-              shippingAddress: {
-                recipientName: selectedAddress?.recipientName || customerName,
-                phone: latinDigits(selectedAddress?.recipientPhone || customerPhone),
-                street: activeAddressText,
-                city: "تهران",
-                province: "تهران",
-                postalCode: selectedAddress?.postalCode || "1968613111",
-                country: "Iran",
-              },
-            }),
+            headers: { "Idempotency-Key": idempotencyKey },
+            body: payload,
           },
           token
         )

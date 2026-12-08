@@ -126,7 +126,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
                 lastName: me.lastName || prev?.lastName || "",
                 nationalId: me.nationalId || prev?.nationalId,
                 workshopName: prev?.workshopName,
-                birthDate: prev?.birthDate,
+                birthDate: me.birthDate || prev?.birthDate,
               }))
             }
             if (Array.isArray(pccAddrs)) {
@@ -171,7 +171,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       lastName: res.user?.lastName || prev?.lastName || "",
       nationalId: res.user?.nationalId || prev?.nationalId,
       workshopName: prev?.workshopName,
-      birthDate: prev?.birthDate,
+      birthDate: res.user?.birthDate || prev?.birthDate,
     }))
     if (Array.isArray(res.user.addresses) && res.user.addresses.length > 0) {
       const mapped = res.user.addresses.map(mapPccAddress)
