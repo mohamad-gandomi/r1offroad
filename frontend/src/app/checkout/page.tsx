@@ -303,17 +303,19 @@ export default function CheckoutPage() {
         <div className="space-y-1">
           <span className="text-[11px] text-slate-400 dark:text-zinc-500 font-medium px-1">شیوه ارسال مرسوله</span>
           <div className="rounded-[16px] border border-slate-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 p-3 shadow-2xs">
-            <label className="flex items-center justify-between cursor-pointer">
-              <div className="flex items-center gap-2.5">
-                <div className="w-4 h-4 rounded-full border-4 border-red-600 bg-white dark:bg-zinc-900"></div>
-                <div>
-                  <span className="text-[12px] font-bold text-slate-800 dark:text-zinc-100 block">
-                    ارسال تخصصی تجهیزات (تیپاکس / باربری سنگین / چاپار)
+            <label className="flex items-center justify-between gap-2.5 cursor-pointer">
+              <div className="flex items-center gap-2.5 min-w-0">
+                <div className="w-4 h-4 shrink-0 rounded-full border-4 border-red-600 bg-white dark:bg-zinc-900"></div>
+                <div className="min-w-0">
+                  <span className="text-[12px] font-bold text-slate-800 dark:text-zinc-100 block leading-snug">
+                    ارسال تخصصی تجهیزات آفرودی
                   </span>
-                  <span className="text-[10px] text-slate-400 dark:text-zinc-500">بسته‌بندی ایمن ضدضربه تجهیزات آفرودی</span>
+                  <span className="text-[10px] text-slate-400 dark:text-zinc-500 block leading-snug">
+                    تیپاکس، باربری سنگین یا چاپار • بسته‌بندی ایمن ضدضربه
+                  </span>
                 </div>
               </div>
-              <span className="text-[10.5px] font-bold text-emerald-700 dark:text-emerald-400 bg-emerald-50 dark:bg-emerald-950/40 px-2.5 py-1 rounded-md border border-emerald-200 dark:border-emerald-800/50">
+              <span className="text-[10.5px] font-bold whitespace-nowrap shrink-0 text-emerald-700 dark:text-emerald-400 bg-emerald-50 dark:bg-emerald-950/40 px-2.5 py-1 rounded-md border border-emerald-200 dark:border-emerald-800/50">
                 {subtotal > 15000000 ? "ارسال رایگان" : "پس‌کرایه طبق بارنامه"}
               </span>
             </label>
