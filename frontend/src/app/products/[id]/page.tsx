@@ -92,6 +92,17 @@ export default function ProductDetailPage() {
   const [selectedVariant, setSelectedVariant] = useState<ProductVariant | null>(
     product.variants ? product.variants[0] : null
   )
+
+  useEffect(() => {
+    if (!product.variants || product.variants.length === 0) {
+      setSelectedVariant(null)
+      return
+    }
+    setSelectedVariant((prev) => {
+      if (prev && product.variants?.some((v) => v.id === prev.id)) return prev
+      return product.variants?.[0] || null
+    })
+  }, [product.variants])
   const [quantity, setQuantity] = useState<number>(1)
   const [isAdded, setIsAdded] = useState<boolean>(false)
   const [copiedShare, setCopiedShare] = useState<boolean>(false)
@@ -104,7 +115,17 @@ export default function ProductDetailPage() {
       : product.basePrice) + (selectedVariant ? selectedVariant.priceAddon : 0)
 
   const handleAddToCart = () => {
-    addItem(product, quantity)
+    addItem(
+      product,
+      quantity,
+      selectedVariant
+        ? {
+            id: selectedVariant.pccVariantId || selectedVariant.id,
+            name: selectedVariant.name,
+            priceAddon: selectedVariant.priceAddon,
+          }
+        : undefined
+    )
     setIsAdded(true)
     setTimeout(() => setIsAdded(false), 2000)
   }

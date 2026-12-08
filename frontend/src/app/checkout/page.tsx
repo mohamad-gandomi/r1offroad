@@ -95,9 +95,22 @@ export default function CheckoutPage() {
           const matched = pccProducts.find(
             (p) => p.id === item.product.id || p.slug === item.product.slug
           )
-          return matched?.pccId ? { productId: matched.pccId, quantity: item.quantity } : null
+          if (!matched?.pccId) return null
+          const pccVariants = (matched.variants || []).filter((v) => Boolean(v.pccVariantId))
+          const matchedVariant =
+            (item.variantId &&
+              pccVariants.find((v) => v.pccVariantId === item.variantId || v.id === item.variantId)) ||
+            (matched.pccProductType && matched.pccProductType !== "SIMPLE" ? pccVariants[0] : undefined)
+          if (matchedVariant?.pccVariantId) {
+            return {
+              productId: matched.pccId,
+              variantId: matchedVariant.pccVariantId,
+              quantity: item.quantity,
+            }
+          }
+          return { productId: matched.pccId, quantity: item.quantity }
         })
-        .filter((x): x is { productId: string; quantity: number } => x !== null)
+        .filter((x): x is { productId: string; variantId?: string; quantity: number } => x !== null)
 
       if (orderItems.length > 0) {
         const customerName = isLoggedIn

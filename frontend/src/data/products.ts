@@ -1,5 +1,6 @@
 export interface ProductVariant {
   id: string
+  pccVariantId?: string
   name: string
   priceAddon: number
   description: string

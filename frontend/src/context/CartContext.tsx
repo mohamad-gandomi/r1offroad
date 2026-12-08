@@ -11,11 +11,18 @@ import { formatPrice } from "@/lib/utils"
 export interface CartItem {
   product: Product
   quantity: number
+  variantId?: string
+  variantName?: string
+  variantPriceAddon?: number
 }
 
 interface CartContextType {
   items: CartItem[]
-  addItem: (product: Product, quantity?: number) => void
+  addItem: (
+    product: Product,
+    quantity?: number,
+    variant?: { id: string; name: string; priceAddon?: number }
+  ) => void
   removeItem: (productId: string) => void
   updateQuantity: (productId: string, quantity: number) => void
   clearCart: () => void
@@ -58,15 +65,28 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
     }
   }, [items, isClient])
 
-  const addItem = (product: Product, quantity = 1) => {
+  const addItem = (
+    product: Product,
+    quantity = 1,
+    variant?: { id: string; name: string; priceAddon?: number }
+  ) => {
     setItems((prev) => {
-      const idx = prev.findIndex((i) => i.product.id === product.id)
+      const idx = prev.findIndex(
+        (i) => i.product.id === product.id && (i.variantId || undefined) === (variant?.id || undefined)
+      )
       if (idx > -1) {
         const updated = [...prev]
         updated[idx].quantity += quantity
         return updated
       } else {
-        return [...prev, { product, quantity }]
+        return [
+          ...prev,
+          {
+            product,
+            quantity,
+            ...(variant ? { variantId: variant.id, variantName: variant.name, variantPriceAddon: variant.priceAddon ?? 0 } : {}),
+          },
+        ]
       }
     })
 
@@ -127,7 +147,7 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
     const discountedPrice = item.product.discountPercent
       ? item.product.basePrice * (1 - item.product.discountPercent / 100)
       : item.product.basePrice
-    return sum + discountedPrice * item.quantity
+    return sum + (discountedPrice + (item.variantPriceAddon ?? 0)) * item.quantity
   }, 0)
 
   const totalSavings = items.reduce((sum, item) => {

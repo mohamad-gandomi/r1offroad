@@ -30,11 +30,29 @@ export interface PccCategoryNode {
   children: { id: string; name: string; slug: string }[]
 }
 
+export interface PccVariantRaw {
+  id: string
+  sku: string
+  price?: string | number | null
+  compareAtPrice?: string | number | null
+  stockQuantity?: number
+  isActive?: boolean
+  attributes?:
+    | Array<{
+        value?: {
+          value?: string
+          attribute?: { name?: string }
+        }
+      }>
+    | Record<string, string>
+}
+
 export interface PccProductRaw {
   id: string
   name: string
   slug: string
   sku: string
+  productType?: string
   description?: string | null
   shortDescription?: string | null
   basePrice: string | number
@@ -43,6 +61,7 @@ export interface PccProductRaw {
   dimensions?: string | null
   weight?: string | number | null
   specifications?: PccSpec[] | null
+  variants?: PccVariantRaw[]
   category?: {
     id: string
     name: string
@@ -53,6 +72,7 @@ export interface PccProductRaw {
 
 export type CatalogProduct = Product & {
   pccId?: string
+  pccProductType?: string
   subcategorySlug?: string
   subcategoryLabel?: string
   gallery?: string[]
@@ -170,8 +190,40 @@ export function mapPccProduct(
   const frontId = specMap.get("frontId") || raw.slug
   const localMatch = PRODUCTS.find((p) => p.id === frontId || p.slug === raw.slug)
 
-  const basePrice = Number(raw.basePrice) || localMatch?.basePrice || 0
+  const activeRawVariants = Array.isArray(raw.variants)
+    ? raw.variants.filter((v) => v.isActive !== false)
+    : []
+  const variantPrices = activeRawVariants
+    .map((v) => Number(v.price))
+    .filter((n) => Number.isFinite(n) && n > 0)
+  const basePrice = Number(raw.basePrice) || (variantPrices.length > 0 ? Math.min(...variantPrices) : 0) || localMatch?.basePrice || 0
   const salePrice = raw.salePrice ? Number(raw.salePrice) : null
+  const effectiveBasePrice = salePrice && salePrice < basePrice ? salePrice : basePrice
+  const mappedVariants =
+    activeRawVariants.length > 0
+      ? activeRawVariants.map((v) => {
+          let attrLabel = ""
+          if (Array.isArray(v.attributes)) {
+            attrLabel = v.attributes
+              .map((a) => a?.value?.value)
+              .filter(Boolean)
+              .join(" / ")
+          } else if (v.attributes && typeof v.attributes === "object") {
+            attrLabel = Object.values(v.attributes).filter(Boolean).join(" / ")
+          }
+          const vPrice = Number(v.price)
+          const priceAddon = Number.isFinite(vPrice) && vPrice > 0 ? vPrice - effectiveBasePrice : 0
+          return {
+            id: v.id,
+            pccVariantId: v.id,
+            name: attrLabel || v.sku,
+            priceAddon,
+            description: v.stockQuantity !== undefined ? `موجودی: ${v.stockQuantity}` : v.sku,
+          }
+        })
+      : raw.productType && raw.productType !== "SIMPLE"
+        ? []
+        : localMatch?.variants
   const discountPercent =
     salePrice && salePrice < basePrice
       ? Math.round(((basePrice - salePrice) / basePrice) * 100)
@@ -196,6 +248,7 @@ export function mapPccProduct(
 
   return {
     pccId: raw.id,
+    pccProductType: raw.productType,
     id: frontId,
     slug: raw.slug,
     title: raw.name,
@@ -218,7 +271,7 @@ export function mapPccProduct(
     dimensions: raw.dimensions || localMatch?.dimensions || "",
     specs: Object.keys(specs).length > 0 ? specs : localMatch?.specs || {},
     features: localMatch?.features || [],
-    variants: localMatch?.variants,
+    variants: mappedVariants,
     description: raw.description || localMatch?.description || "",
   }
 }
