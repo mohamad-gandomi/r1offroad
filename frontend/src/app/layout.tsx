@@ -16,13 +16,22 @@ export const viewport: Viewport = {
 }
 
 export const metadata: Metadata = {
+  applicationName: "R1Offroad",
   title: "آروان آفرود | فروشگاه تخصصی تجهیزات کمپینگ، کوه‌نوردی و آفرود (R1)",
   description:
     "مرجع تخصصی خرید چادر سقفی آفرود، تجهیزات ریکاوری، تسمه، پمپ باد دو سیلندر، یخچال خودرویی، کیسه‌خواب پر و لوازم شب‌مانی در طبیعت.",
+  appleWebApp: {
+    capable: true,
+    title: "R1Offroad",
+    statusBarStyle: "black-translucent",
+  },
   icons: {
-    icon: "/icon.png?v=2",
-    shortcut: "/favicon.ico?v=2",
-    apple: "/apple-icon.png?v=2",
+    icon: [
+      { url: "/icons/icon-192x192.png?v=3", sizes: "192x192", type: "image/png" },
+      { url: "/icons/icon-512x512.png?v=3", sizes: "512x512", type: "image/png" },
+    ],
+    shortcut: "/favicon.ico?v=3",
+    apple: "/apple-icon.png?v=3",
   },
 }
 
