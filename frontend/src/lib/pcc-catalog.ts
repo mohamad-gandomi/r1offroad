@@ -37,9 +37,18 @@ export interface PccVariantRaw {
   compareAtPrice?: string | number | null
   stockQuantity?: number
   isActive?: boolean
+  attributeValues?: Array<{
+    attributeValue?: {
+      name?: string
+      value?: string
+      colorHex?: string | null
+      attribute?: { name?: string }
+    }
+  }>
   attributes?:
     | Array<{
         value?: {
+          name?: string
           value?: string
           attribute?: { name?: string }
         }
@@ -203,9 +212,14 @@ export function mapPccProduct(
     activeRawVariants.length > 0
       ? activeRawVariants.map((v) => {
           let attrLabel = ""
-          if (Array.isArray(v.attributes)) {
+          if (Array.isArray(v.attributeValues) && v.attributeValues.length > 0) {
+            attrLabel = v.attributeValues
+              .map((a) => a?.attributeValue?.name || a?.attributeValue?.value)
+              .filter(Boolean)
+              .join(" / ")
+          } else if (Array.isArray(v.attributes)) {
             attrLabel = v.attributes
-              .map((a) => a?.value?.value)
+              .map((a) => a?.value?.name || a?.value?.value)
               .filter(Boolean)
               .join(" / ")
           } else if (v.attributes && typeof v.attributes === "object") {

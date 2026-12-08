@@ -456,22 +456,22 @@ export default function ProductDetailPage() {
         <h3 className="text-xs font-bold text-slate-900 dark:text-zinc-100">مشخصات فنی و ابعاد</h3>
         <table className="w-full text-xs divide-y divide-slate-100 dark:divide-zinc-800">
           <tbody>
-            <tr className="py-1.5 flex justify-between text-slate-600 dark:text-zinc-300">
-              <td className="text-slate-400 dark:text-zinc-500">وزن مرسوله</td>
-              <td className="font-bold text-slate-800 dark:text-zinc-200">{product.weightKg} کیلوگرم</td>
+            <tr className="py-1.5 flex items-start justify-between gap-4 text-slate-600 dark:text-zinc-300">
+              <td className="text-slate-400 dark:text-zinc-500 shrink-0 whitespace-nowrap">وزن مرسوله</td>
+              <td className="font-bold text-slate-800 dark:text-zinc-200 text-left leading-relaxed">{product.weightKg} کیلوگرم</td>
             </tr>
-            <tr className="py-1.5 flex justify-between text-slate-600 dark:text-zinc-300">
-              <td className="text-slate-400 dark:text-zinc-500">ابعاد استاندارد</td>
-              <td className="font-bold text-slate-800 dark:text-zinc-200">{product.dimensions}</td>
+            <tr className="py-1.5 flex items-start justify-between gap-4 text-slate-600 dark:text-zinc-300">
+              <td className="text-slate-400 dark:text-zinc-500 shrink-0 whitespace-nowrap">ابعاد استاندارد</td>
+              <td className="font-bold text-slate-800 dark:text-zinc-200 text-left leading-relaxed">{product.dimensions}</td>
             </tr>
-            <tr className="py-1.5 flex justify-between text-slate-600 dark:text-zinc-300">
-              <td className="text-slate-400 dark:text-zinc-500">جنس و آلیاژ</td>
-              <td className="font-bold text-slate-800 dark:text-zinc-200">{product.material}</td>
+            <tr className="py-1.5 flex items-start justify-between gap-4 text-slate-600 dark:text-zinc-300">
+              <td className="text-slate-400 dark:text-zinc-500 shrink-0 whitespace-nowrap">جنس و آلیاژ</td>
+              <td className="font-bold text-slate-800 dark:text-zinc-200 text-left leading-relaxed">{product.material}</td>
             </tr>
             {Object.entries(product.specs).map(([key, val]) => (
-              <tr key={key} className="py-1.5 flex justify-between text-slate-600 dark:text-zinc-300">
-                <td className="text-slate-400 dark:text-zinc-500">{key}</td>
-                <td className="font-bold text-slate-800 dark:text-zinc-200 text-left">{val}</td>
+              <tr key={key} className="py-1.5 flex items-start justify-between gap-4 text-slate-600 dark:text-zinc-300">
+                <td className="text-slate-400 dark:text-zinc-500 shrink-0 whitespace-nowrap">{key}</td>
+                <td className="font-bold text-slate-800 dark:text-zinc-200 text-left leading-relaxed">{val}</td>
               </tr>
             ))}
           </tbody>
