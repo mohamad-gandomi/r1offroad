@@ -575,6 +575,29 @@ export default function CheckoutPage() {
               </label>
             </div>
           )}
+          {/* TorobPay 4-Installment Breakdown */}
+          {paymentMethod === "torob" && showTorob && (
+            <div className="rounded-xl border border-emerald-200 dark:border-emerald-900/50 bg-emerald-50/70 dark:bg-emerald-950/30 p-3 text-[11px] text-slate-800 dark:text-zinc-200 space-y-1.5 mt-2">
+              <div className="font-bold text-emerald-800 dark:text-emerald-400 flex items-center gap-1.5">
+                <ShoppingBag className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400" />
+                <span>برنامه پرداخت اقساطی ۴ ماهه ترب‌پی (بدون کارمزد):</span>
+              </div>
+              <div className="grid grid-cols-2 gap-2 text-[10.5px] pt-1">
+                <div className="bg-white/80 dark:bg-zinc-900/70 rounded-lg px-2.5 py-1.5 border border-emerald-200/60 dark:border-emerald-800/40">
+                  <span className="text-slate-500 dark:text-zinc-400 block">قسط اول (پرداخت امروز)</span>
+                  <strong className="text-emerald-700 dark:text-emerald-400 text-[11.5px]">
+                    {formatPrice(Math.round(payableAmount / 4))} تومان
+                  </strong>
+                </div>
+                <div className="bg-white/80 dark:bg-zinc-900/70 rounded-lg px-2.5 py-1.5 border border-emerald-200/60 dark:border-emerald-800/40">
+                  <span className="text-slate-500 dark:text-zinc-400 block">۳ قسط ماهانه بعدی</span>
+                  <strong className="text-slate-800 dark:text-zinc-100 text-[11.5px]">
+                    هر قسط {formatPrice(Math.round(payableAmount / 4))} تومان
+                  </strong>
+                </div>
+              </div>
+            </div>
+          )}
         </div>
           )
         })()}
@@ -608,9 +631,15 @@ export default function CheckoutPage() {
           </div>
 
           <div className="flex justify-between text-slate-900 dark:text-zinc-100 font-black text-[13px] pt-2 border-t border-slate-100 dark:border-zinc-800">
-            <span>مبلغ قابل پرداخت</span>
+            <span>{paymentMethod === "torob" ? "مبلغ کل سفارش (۴ قسط)" : "مبلغ قابل پرداخت"}</span>
             <span className="text-red-600 text-sm font-extrabold">{formatPrice(payableAmount)} تومان</span>
           </div>
+          {paymentMethod === "torob" && (
+            <div className="flex justify-between items-center text-emerald-600 dark:text-emerald-400 font-bold text-[12px] pt-1">
+              <span>قسط اول (پرداخت آنلاین امروز)</span>
+              <span>{formatPrice(Math.round(payableAmount / 4))} تومان</span>
+            </div>
+          )}
         </div>
 
         {checkoutError && (
