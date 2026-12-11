@@ -37,7 +37,7 @@ export default function CheckoutPage() {
   const { subtotal, totalSavings, items, clearCart, couponCode, couponDiscountPercent, couponSavings, finalPayable } = useCart()
   const { selectedAddress, user, isLoggedIn } = useAuth()
 
-  type PaymentType = "instore" | "card" | "torob" | "gateway" | "snapp"
+  type PaymentType = "instore" | "cod" | "card" | "torob" | "gateway"
   const [paymentMethod, setPaymentMethod] = useState<PaymentType>("gateway")
   const [isAddressModalOpen, setIsAddressModalOpen] = useState(false)
   const [guestPhone, setGuestPhone] = useState("")
@@ -54,11 +54,11 @@ export default function CheckoutPage() {
     cardNumber: "",
     cardholder: "",
   })
-  const [instoreInfo, setInstoreInfo] = useState<{ active: boolean; gatewayId: string; pickupAddress: string }>({
+  const [instoreInfo, setInstoreInfo] = useState<{ active: boolean; pickupAddress: string }>({
     active: false,
-    gatewayId: "CASH_ON_DELIVERY",
     pickupAddress: "",
   })
+  const [codActive, setCodActive] = useState(false)
   const [torobpayEligible, setTorobpayEligible] = useState<{ eligible: boolean; title?: string; description?: string }>({ eligible: false })
   const [torobpayActive, setTorobpayActive] = useState(false)
   const idempotencyRef = useRef<{ payload: string; key: string } | null>(null)
@@ -94,21 +94,21 @@ export default function CheckoutPage() {
           cardholder: bank?.cardholder || "",
         })
 
-        const pickup = list.find((g) => g.id === "STORE_PICKUP" && g.isActive)
+        const pickup = list.find((g) => g.id === "PAY_ON_PICKUP" && g.isActive)
         const cod = list.find((g) => g.id === "CASH_ON_DELIVERY" && g.isActive)
-        const instore = pickup || cod
         setInstoreInfo({
-          active: Boolean(instore),
-          gatewayId: instore?.id || "CASH_ON_DELIVERY",
+          active: Boolean(pickup),
           pickupAddress: pickup?.pickupAddress || "",
         })
+        setCodActive(Boolean(cod))
 
         const hasTorob = list.some((g) => g.id === "TOROBPAY" && g.isActive)
         setTorobpayActive(hasTorob)
 
         if (!preferred) {
           if (bank) setPaymentMethod("card")
-          else if (instore) setPaymentMethod("instore")
+          else if (pickup) setPaymentMethod("instore")
+          else if (cod) setPaymentMethod("cod")
           else if (hasTorob) setPaymentMethod("torob")
         }
       })
@@ -204,8 +204,8 @@ export default function CheckoutPage() {
         const methodMap: Record<PaymentType, string> = {
           gateway: onlineGateway,
           card: "BANK_TRANSFER",
-          instore: "CASH_ON_DELIVERY",
-          snapp: onlineGateway,
+          instore: "PAY_ON_PICKUP",
+          cod: "CASH_ON_DELIVERY",
           torob: "TOROBPAY",
         }
         const selectedGateway = methodMap[paymentMethod] || onlineGateway
@@ -424,7 +424,8 @@ export default function CheckoutPage() {
             (hasOnlineGateway ? 1 : 0) +
             (bankTransferInfo.active ? 1 : 0) +
             (showTorob ? 1 : 0) +
-            (instoreInfo.active ? 1 : 0)
+            (instoreInfo.active ? 1 : 0) +
+            (codActive ? 1 : 0)
           return (
         <div className="space-y-1.5">
           <span className="text-[11px] text-slate-500 dark:text-zinc-400 font-bold px-1">
@@ -484,7 +485,7 @@ export default function CheckoutPage() {
               </button>
             )}
 
-            {/* 4. درب مغازه / پرداخت در محل */}
+            {/* 4. درب مغازه (حضوری) */}
             {instoreInfo.active && (
               <button
                 type="button"
@@ -496,12 +497,25 @@ export default function CheckoutPage() {
                 }`}
               >
                 <Store className={`w-4 h-4 ${paymentMethod === "instore" ? "text-red-600" : "text-slate-400 dark:text-zinc-500"}`} />
-                <span className="text-[10.5px] font-bold block">
-                  {instoreInfo.gatewayId === "STORE_PICKUP" ? "درب مغازه" : "پرداخت در محل"}
-                </span>
-                <span className="text-[8.5px] text-slate-400 dark:text-zinc-500">
-                  {instoreInfo.gatewayId === "STORE_PICKUP" ? "تحویل در فروشگاه" : "هنگام تحویل سفارش"}
-                </span>
+                <span className="text-[10.5px] font-bold block">درب مغازه</span>
+                <span className="text-[8.5px] text-slate-400 dark:text-zinc-500">تحویل در فروشگاه</span>
+              </button>
+            )}
+
+            {/* 5. پرداخت در محل */}
+            {codActive && (
+              <button
+                type="button"
+                onClick={() => setPaymentMethod("cod")}
+                className={`p-2.5 rounded-xl border text-center transition-all flex flex-col items-center justify-center gap-1 ${
+                  paymentMethod === "cod"
+                    ? "bg-red-50 dark:bg-red-950/30 border-red-600 text-zinc-900 dark:text-zinc-100 shadow-xs"
+                    : "bg-white dark:bg-zinc-900 border-slate-200 dark:border-zinc-800 text-slate-600 dark:text-zinc-400 hover:border-slate-300 dark:hover:border-zinc-700"
+                }`}
+              >
+                <Truck className={`w-4 h-4 ${paymentMethod === "cod" ? "text-red-600" : "text-slate-400 dark:text-zinc-500"}`} />
+                <span className="text-[10.5px] font-bold block">پرداخت در محل</span>
+                <span className="text-[8.5px] text-slate-400 dark:text-zinc-500">هنگام تحویل سفارش</span>
               </button>
             )}
           </div>
