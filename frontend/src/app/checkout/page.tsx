@@ -47,6 +47,8 @@ export default function CheckoutPage() {
   const [cardCopied, setCardCopied] = useState(false)
   const [checkoutError, setCheckoutError] = useState<string | null>(null)
   const [onlineGateway, setOnlineGateway] = useState<string>("SAMAN")
+  const [torobpayEligible, setTorobpayEligible] = useState<{ eligible: boolean; title?: string; description?: string }>({ eligible: false })
+  const [torobpayActive, setTorobpayActive] = useState(false)
   const idempotencyRef = useRef<{ payload: string; key: string } | null>(null)
 
   useEffect(() => {
@@ -58,6 +60,7 @@ export default function CheckoutPage() {
           list.find((g) => g.id === "ZIBAL" && g.isActive) ||
           list.find((g) => g.id === "ZARINPAL" && g.isActive)
         if (preferred) setOnlineGateway(preferred.id)
+        setTorobpayActive(list.some((g) => g.id === "TOROBPAY" && g.isActive))
       })
       .catch(() => {
         // Keep SAMAN default if gateways endpoint is unreachable
@@ -77,6 +80,31 @@ export default function CheckoutPage() {
   const activeAddressTitle = selectedAddress?.title || "آدرس تحویل منتخب"
 
   const payableAmount = finalPayable > 0 ? finalPayable : subtotal
+
+  useEffect(() => {
+    if (!torobpayActive || payableAmount <= 0) {
+      setTorobpayEligible({ eligible: false })
+      return
+    }
+    let active = true
+    pccRequest<{ eligible?: boolean; title?: string; description?: string }>(
+      `/payments/torobpay/eligible?amount=${Math.round(payableAmount)}`
+    )
+      .then((res) => {
+        if (!active) return
+        setTorobpayEligible({
+          eligible: res?.eligible === true,
+          title: res?.title,
+          description: res?.description,
+        })
+      })
+      .catch(() => {
+        if (active) setTorobpayEligible({ eligible: false })
+      })
+    return () => {
+      active = false
+    }
+  }, [torobpayActive, payableAmount])
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault()
@@ -124,7 +152,7 @@ export default function CheckoutPage() {
           card: "BANK_TRANSFER",
           instore: "CASH_ON_DELIVERY",
           snapp: onlineGateway,
-          torob: onlineGateway,
+          torob: "TOROBPAY",
         }
         const selectedGateway = methodMap[paymentMethod] || onlineGateway
         const storedAuth = typeof window !== "undefined" ? localStorage.getItem("r1offroad_auth") : null
@@ -169,7 +197,7 @@ export default function CheckoutPage() {
         if (created?.orderNumber) orderId = created.orderNumber
         if (created?.totalAmount) resolvedAmount = Number(created.totalAmount)
 
-        if (created?.id && ["SAMAN", "ZARINPAL", "ZIBAL"].includes(selectedGateway)) {
+        if (created?.id && ["SAMAN", "TOROBPAY", "ZARINPAL", "ZIBAL"].includes(selectedGateway)) {
           const initiated = await pccRequest<{
             success: boolean
             paymentUrl?: string
@@ -385,19 +413,23 @@ export default function CheckoutPage() {
             </button>
 
             {/* 4. ترب‌پی */}
-            <button
-              type="button"
-              onClick={() => setPaymentMethod("torob")}
-              className={`p-2.5 rounded-xl border text-center transition-all flex flex-col items-center justify-center gap-1 ${
-                paymentMethod === "torob"
-                  ? "bg-red-50 dark:bg-red-950/30 border-red-600 text-zinc-900 dark:text-zinc-100 shadow-xs"
-                  : "bg-white dark:bg-zinc-900 border-slate-200 dark:border-zinc-800 text-slate-600 dark:text-zinc-400 hover:border-slate-300 dark:hover:border-zinc-700"
-              }`}
-            >
-              <ShoppingBag className={`w-4 h-4 ${paymentMethod === "torob" ? "text-red-600" : "text-slate-400 dark:text-zinc-500"}`} />
-              <span className="text-[10.5px] font-bold block">ترب پی (Torob)</span>
-              <span className="text-[8.5px] text-slate-400 dark:text-zinc-500">درگاه امن خرید ترب</span>
-            </button>
+            {torobpayActive && torobpayEligible.eligible && (
+              <button
+                type="button"
+                onClick={() => setPaymentMethod("torob")}
+                className={`p-2.5 rounded-xl border text-center transition-all flex flex-col items-center justify-center gap-1 ${
+                  paymentMethod === "torob"
+                    ? "bg-red-50 dark:bg-red-950/30 border-red-600 text-zinc-900 dark:text-zinc-100 shadow-xs"
+                    : "bg-white dark:bg-zinc-900 border-slate-200 dark:border-zinc-800 text-slate-600 dark:text-zinc-400 hover:border-slate-300 dark:hover:border-zinc-700"
+                }`}
+              >
+                <ShoppingBag className={`w-4 h-4 ${paymentMethod === "torob" ? "text-red-600" : "text-slate-400 dark:text-zinc-500"}`} />
+                <span className="text-[10.5px] font-bold block">ترب‌پی (TorobPay)</span>
+                <span className="text-[8.5px] text-slate-400 dark:text-zinc-500">
+                  {torobpayEligible.title || "پرداخت اقساطی با ترب‌پی"}
+                </span>
+              </button>
+            )}
 
             {/* 5. درب مغازه (حضوری) */}
             <button
