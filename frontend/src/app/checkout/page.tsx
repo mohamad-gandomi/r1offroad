@@ -580,7 +580,7 @@ export default function CheckoutPage() {
             <div className="rounded-xl border border-emerald-200 dark:border-emerald-900/50 bg-emerald-50/70 dark:bg-emerald-950/30 p-3 text-[11px] text-slate-800 dark:text-zinc-200 space-y-1.5 mt-2">
               <div className="font-bold text-emerald-800 dark:text-emerald-400 flex items-center gap-1.5">
                 <ShoppingBag className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400" />
-                <span>برنامه پرداخت اقساطی ۴ ماهه ترب‌پی (بدون کارمزد):</span>
+                <span>برنامه پرداخت اقساطی ۴ ماهه ترب‌پی:</span>
               </div>
               <div className="grid grid-cols-2 gap-2 text-[10.5px] pt-1">
                 <div className="bg-white/80 dark:bg-zinc-900/70 rounded-lg px-2.5 py-1.5 border border-emerald-200/60 dark:border-emerald-800/40">
