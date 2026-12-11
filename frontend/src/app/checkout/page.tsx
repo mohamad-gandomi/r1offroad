@@ -47,29 +47,83 @@ export default function CheckoutPage() {
   const [cardCopied, setCardCopied] = useState(false)
   const [checkoutError, setCheckoutError] = useState<string | null>(null)
   const [onlineGateway, setOnlineGateway] = useState<string>("SAMAN")
+  const [onlineGatewayLabel, setOnlineGatewayLabel] = useState<string>("درگاه بانکی / شاپرک")
+  const [hasOnlineGateway, setHasOnlineGateway] = useState(false)
+  const [bankTransferInfo, setBankTransferInfo] = useState<{ active: boolean; cardNumber: string; cardholder: string }>({
+    active: false,
+    cardNumber: "",
+    cardholder: "",
+  })
+  const [instoreInfo, setInstoreInfo] = useState<{ active: boolean; gatewayId: string; pickupAddress: string }>({
+    active: false,
+    gatewayId: "CASH_ON_DELIVERY",
+    pickupAddress: "",
+  })
   const [torobpayEligible, setTorobpayEligible] = useState<{ eligible: boolean; title?: string; description?: string }>({ eligible: false })
   const [torobpayActive, setTorobpayActive] = useState(false)
   const idempotencyRef = useRef<{ payload: string; key: string } | null>(null)
 
   useEffect(() => {
-    pccRequest<Array<{ id: string; type: string; isActive: boolean }>>("/payments/gateways")
+    pccRequest<
+      Array<{
+        id: string
+        name?: string
+        type: string
+        isActive: boolean
+        cardNumber?: string
+        cardholder?: string
+        pickupAddress?: string
+      }>
+    >("/payments/gateways")
       .then((list) => {
         if (!Array.isArray(list)) return
         const preferred =
           list.find((g) => g.id === "SAMAN" && g.isActive) ||
           list.find((g) => g.id === "ZIBAL" && g.isActive) ||
           list.find((g) => g.id === "ZARINPAL" && g.isActive)
-        if (preferred) setOnlineGateway(preferred.id)
-        setTorobpayActive(list.some((g) => g.id === "TOROBPAY" && g.isActive))
+        setHasOnlineGateway(Boolean(preferred))
+        if (preferred) {
+          setOnlineGateway(preferred.id)
+          setOnlineGatewayLabel(preferred.name || "درگاه بانکی / شاپرک")
+        }
+
+        const bank = list.find((g) => g.id === "BANK_TRANSFER" && g.isActive)
+        setBankTransferInfo({
+          active: Boolean(bank),
+          cardNumber: bank?.cardNumber || "",
+          cardholder: bank?.cardholder || "",
+        })
+
+        const pickup = list.find((g) => g.id === "STORE_PICKUP" && g.isActive)
+        const cod = list.find((g) => g.id === "CASH_ON_DELIVERY" && g.isActive)
+        const instore = pickup || cod
+        setInstoreInfo({
+          active: Boolean(instore),
+          gatewayId: instore?.id || "CASH_ON_DELIVERY",
+          pickupAddress: pickup?.pickupAddress || "",
+        })
+
+        const hasTorob = list.some((g) => g.id === "TOROBPAY" && g.isActive)
+        setTorobpayActive(hasTorob)
+
+        if (!preferred) {
+          if (bank) setPaymentMethod("card")
+          else if (instore) setPaymentMethod("instore")
+          else if (hasTorob) setPaymentMethod("torob")
+        }
       })
       .catch(() => {
-        // Keep SAMAN default if gateways endpoint is unreachable
+        // Keep defaults if gateways endpoint is unreachable
       })
   }, [])
 
-  const CARD_NUMBER = "6037-9975-1234-5678"
+  const rawCardDigits = bankTransferInfo.cardNumber.replace(/\D/g, "")
+  const formattedCardNumber = rawCardDigits
+    ? rawCardDigits.replace(/(.{4})/g, "$1-").replace(/-$/, "")
+    : ""
   const handleCopyCard = () => {
-    navigator.clipboard.writeText(CARD_NUMBER.replace(/-/g, ""))
+    if (!rawCardDigits) return
+    navigator.clipboard.writeText(rawCardDigits)
     setCardCopied(true)
     setTimeout(() => setCardCopied(false), 2000)
   }
@@ -364,56 +418,55 @@ export default function CheckoutPage() {
         </div>
 
         {/* 3. شیوه‌های پرداخت */}
+        {(() => {
+          const showTorob = torobpayActive && torobpayEligible.eligible
+          const activeMethodsCount =
+            (hasOnlineGateway ? 1 : 0) +
+            (bankTransferInfo.active ? 1 : 0) +
+            (showTorob ? 1 : 0) +
+            (instoreInfo.active ? 1 : 0)
+          return (
         <div className="space-y-1.5">
-          <span className="text-[11px] text-slate-500 dark:text-zinc-400 font-bold px-1">انتخاب شیوه پرداخت (۵ روش فعال)</span>
+          <span className="text-[11px] text-slate-500 dark:text-zinc-400 font-bold px-1">
+            انتخاب شیوه پرداخت ({toPersianDigits(activeMethodsCount)} روش فعال)
+          </span>
           <div className="grid grid-cols-3 gap-2">
             {/* 1. درگاه مستقیم اینترنتی */}
-            <button
-              type="button"
-              onClick={() => setPaymentMethod("gateway")}
-              className={`p-2.5 rounded-xl border text-center transition-all flex flex-col items-center justify-center gap-1 ${
-                paymentMethod === "gateway"
-                  ? "bg-red-50 dark:bg-red-950/30 border-red-600 text-zinc-900 dark:text-zinc-100 shadow-xs"
-                  : "bg-white dark:bg-zinc-900 border-slate-200 dark:border-zinc-800 text-slate-600 dark:text-zinc-400 hover:border-slate-300 dark:hover:border-zinc-700"
-              }`}
-            >
-              <ShieldCheck className={`w-4 h-4 ${paymentMethod === "gateway" ? "text-red-600" : "text-slate-400 dark:text-zinc-500"}`} />
-              <span className="text-[10.5px] font-bold block">درگاه اینترنتی</span>
-              <span className="text-[8.5px] text-slate-400 dark:text-zinc-500">سامان کیش / شاپرک</span>
-            </button>
+            {hasOnlineGateway && (
+              <button
+                type="button"
+                onClick={() => setPaymentMethod("gateway")}
+                className={`p-2.5 rounded-xl border text-center transition-all flex flex-col items-center justify-center gap-1 ${
+                  paymentMethod === "gateway"
+                    ? "bg-red-50 dark:bg-red-950/30 border-red-600 text-zinc-900 dark:text-zinc-100 shadow-xs"
+                    : "bg-white dark:bg-zinc-900 border-slate-200 dark:border-zinc-800 text-slate-600 dark:text-zinc-400 hover:border-slate-300 dark:hover:border-zinc-700"
+                }`}
+              >
+                <ShieldCheck className={`w-4 h-4 ${paymentMethod === "gateway" ? "text-red-600" : "text-slate-400 dark:text-zinc-500"}`} />
+                <span className="text-[10.5px] font-bold block">درگاه اینترنتی</span>
+                <span className="text-[8.5px] text-slate-400 dark:text-zinc-500">{onlineGatewayLabel}</span>
+              </button>
+            )}
 
-            {/* 2. اسنپ‌پی اقساطی */}
-            <button
-              type="button"
-              onClick={() => setPaymentMethod("snapp")}
-              className={`p-2.5 rounded-xl border text-center transition-all flex flex-col items-center justify-center gap-1 ${
-                paymentMethod === "snapp"
-                  ? "bg-red-50 dark:bg-red-950/30 border-red-600 text-zinc-900 dark:text-zinc-100 shadow-xs"
-                  : "bg-white dark:bg-zinc-900 border-slate-200 dark:border-zinc-800 text-slate-600 dark:text-zinc-400 hover:border-slate-300 dark:hover:border-zinc-700"
-              }`}
-            >
-              <Zap className={`w-4 h-4 ${paymentMethod === "snapp" ? "text-red-600" : "text-slate-400 dark:text-zinc-500"}`} />
-              <span className="text-[10.5px] font-bold block">اسنپ‌پی اقساطی</span>
-              <span className="text-[8.5px] text-slate-400 dark:text-zinc-500">۴ قسطه بدون سود</span>
-            </button>
+            {/* 2. کارت به کارت */}
+            {bankTransferInfo.active && (
+              <button
+                type="button"
+                onClick={() => setPaymentMethod("card")}
+                className={`p-2.5 rounded-xl border text-center transition-all flex flex-col items-center justify-center gap-1 ${
+                  paymentMethod === "card"
+                    ? "bg-red-50 dark:bg-red-950/30 border-red-600 text-zinc-900 dark:text-zinc-100 shadow-xs"
+                    : "bg-white dark:bg-zinc-900 border-slate-200 dark:border-zinc-800 text-slate-600 dark:text-zinc-400 hover:border-slate-300 dark:hover:border-zinc-700"
+                }`}
+              >
+                <CreditCard className={`w-4 h-4 ${paymentMethod === "card" ? "text-red-600" : "text-slate-400 dark:text-zinc-500"}`} />
+                <span className="text-[10.5px] font-bold block">کارت به کارت</span>
+                <span className="text-[8.5px] text-slate-400 dark:text-zinc-500">ارسال تصویر فیش</span>
+              </button>
+            )}
 
-            {/* 3. کارت به کارت */}
-            <button
-              type="button"
-              onClick={() => setPaymentMethod("card")}
-              className={`p-2.5 rounded-xl border text-center transition-all flex flex-col items-center justify-center gap-1 ${
-                paymentMethod === "card"
-                  ? "bg-red-50 dark:bg-red-950/30 border-red-600 text-zinc-900 dark:text-zinc-100 shadow-xs"
-                  : "bg-white dark:bg-zinc-900 border-slate-200 dark:border-zinc-800 text-slate-600 dark:text-zinc-400 hover:border-slate-300 dark:hover:border-zinc-700"
-              }`}
-            >
-              <CreditCard className={`w-4 h-4 ${paymentMethod === "card" ? "text-red-600" : "text-slate-400 dark:text-zinc-500"}`} />
-              <span className="text-[10.5px] font-bold block">کارت به کارت</span>
-              <span className="text-[8.5px] text-slate-400 dark:text-zinc-500">ارسال تصویر فیش</span>
-            </button>
-
-            {/* 4. ترب‌پی */}
-            {torobpayActive && torobpayEligible.eligible && (
+            {/* 3. ترب‌پی */}
+            {showTorob && (
               <button
                 type="button"
                 onClick={() => setPaymentMethod("torob")}
@@ -431,41 +484,59 @@ export default function CheckoutPage() {
               </button>
             )}
 
-            {/* 5. درب مغازه (حضوری) */}
-            <button
-              type="button"
-              onClick={() => setPaymentMethod("instore")}
-              className={`p-2.5 rounded-xl border text-center transition-all flex flex-col items-center justify-center gap-1 ${
-                paymentMethod === "instore"
-                  ? "bg-red-50 dark:bg-red-950/30 border-red-600 text-zinc-900 dark:text-zinc-100 shadow-xs"
-                  : "bg-white dark:bg-zinc-900 border-slate-200 dark:border-zinc-800 text-slate-600 dark:text-zinc-400 hover:border-slate-300 dark:hover:border-zinc-700"
-              }`}
-            >
-              <Store className={`w-4 h-4 ${paymentMethod === "instore" ? "text-red-600" : "text-slate-400 dark:text-zinc-500"}`} />
-              <span className="text-[10.5px] font-bold block">درب مغازه</span>
-              <span className="text-[8.5px] text-slate-400 dark:text-zinc-500">تحویل در فروشگاه</span>
-            </button>
+            {/* 4. درب مغازه / پرداخت در محل */}
+            {instoreInfo.active && (
+              <button
+                type="button"
+                onClick={() => setPaymentMethod("instore")}
+                className={`p-2.5 rounded-xl border text-center transition-all flex flex-col items-center justify-center gap-1 ${
+                  paymentMethod === "instore"
+                    ? "bg-red-50 dark:bg-red-950/30 border-red-600 text-zinc-900 dark:text-zinc-100 shadow-xs"
+                    : "bg-white dark:bg-zinc-900 border-slate-200 dark:border-zinc-800 text-slate-600 dark:text-zinc-400 hover:border-slate-300 dark:hover:border-zinc-700"
+                }`}
+              >
+                <Store className={`w-4 h-4 ${paymentMethod === "instore" ? "text-red-600" : "text-slate-400 dark:text-zinc-500"}`} />
+                <span className="text-[10.5px] font-bold block">
+                  {instoreInfo.gatewayId === "STORE_PICKUP" ? "درب مغازه" : "پرداخت در محل"}
+                </span>
+                <span className="text-[8.5px] text-slate-400 dark:text-zinc-500">
+                  {instoreInfo.gatewayId === "STORE_PICKUP" ? "تحویل در فروشگاه" : "هنگام تحویل سفارش"}
+                </span>
+              </button>
+            )}
           </div>
 
           {/* Card to Card Receipt Upload Box */}
-          {paymentMethod === "card" && (
+          {paymentMethod === "card" && bankTransferInfo.active && (
             <div className="rounded-xl border border-dashed border-red-600 bg-red-50 dark:bg-red-950/30 p-3 space-y-2.5 mt-2">
               <div className="text-[11px] text-slate-800 dark:text-zinc-200 leading-relaxed space-y-1.5">
-                <strong>اطلاعات حساب جهت واریز:</strong>
-                <div className="flex items-center justify-between gap-2 bg-white dark:bg-zinc-950 border border-slate-200 dark:border-zinc-800 rounded-xl px-3 py-2">
-                  <span className="text-[12px] font-num font-bold text-zinc-900 dark:text-zinc-100 tracking-wider" dir="ltr">
-                    {toPersianDigits(CARD_NUMBER)}
-                  </span>
-                  <button
-                    type="button"
-                    onClick={handleCopyCard}
-                    className="text-[10.5px] font-bold px-2.5 py-1 rounded-lg bg-red-600 hover:bg-red-700 text-white flex items-center gap-1 transition-colors shrink-0"
-                  >
-                    {cardCopied ? <Check className="w-3.5 h-3.5" /> : <Copy className="w-3.5 h-3.5" />}
-                    <span>{cardCopied ? "کپی شد" : "کپی شماره کارت"}</span>
-                  </button>
+                <div className="flex items-center justify-between gap-2">
+                  <strong>اطلاعات حساب جهت واریز:</strong>
+                  {bankTransferInfo.cardholder && (
+                    <span className="text-[10.5px] text-slate-600 dark:text-zinc-400">
+                      به نام: {bankTransferInfo.cardholder}
+                    </span>
+                  )}
                 </div>
-                <div className="text-[10.5px] text-slate-500 dark:text-zinc-400">به نام حسام عبوسی — بانک ملی</div>
+                {formattedCardNumber ? (
+                  <div className="flex items-center justify-between gap-2 bg-white dark:bg-zinc-950 border border-slate-200 dark:border-zinc-800 rounded-xl px-3 py-2">
+                    <span className="text-[12px] font-num font-bold text-zinc-900 dark:text-zinc-100 tracking-wider" dir="ltr">
+                      {toPersianDigits(formattedCardNumber)}
+                    </span>
+                    <button
+                      type="button"
+                      onClick={handleCopyCard}
+                      className="text-[10.5px] font-bold px-2.5 py-1 rounded-lg bg-red-600 hover:bg-red-700 text-white flex items-center gap-1 transition-colors shrink-0"
+                    >
+                      {cardCopied ? <Check className="w-3.5 h-3.5" /> : <Copy className="w-3.5 h-3.5" />}
+                      <span>{cardCopied ? "کپی شد" : "کپی شماره کارت"}</span>
+                    </button>
+                  </div>
+                ) : (
+                  <p className="text-[10.5px] text-amber-600 dark:text-amber-400">
+                    شماره کارت مقصد هنوز در تنظیمات پرداخت پنل مدیریت ثبت نشده است.
+                  </p>
+                )}
               </div>
               <label className="block border border-slate-200 dark:border-zinc-700 bg-white dark:bg-zinc-800 rounded-lg p-2.5 text-center cursor-pointer hover:border-red-600 transition-colors">
                 <input
@@ -490,21 +561,9 @@ export default function CheckoutPage() {
               </label>
             </div>
           )}
-
-          {/* SnappPay Breakdown */}
-          {paymentMethod === "snapp" && (
-            <div className="rounded-xl border border-amber-200 dark:border-amber-900/50 bg-amber-50/70 dark:bg-amber-950/30 p-3 text-[11px] text-slate-800 dark:text-zinc-200 space-y-1 mt-2">
-              <div className="font-bold text-amber-900 dark:text-amber-400 flex items-center gap-1">
-                <Zap className="w-3.5 h-3.5 fill-amber-600 text-amber-600" />
-                <span>برنامه اقساط ۴ ماهه اسنپ‌پی:</span>
-              </div>
-              <div className="grid grid-cols-2 gap-1 text-[10.5px] pt-1">
-                <div>قسط اول امروز: <strong>{formatPrice(installmentAmount)} تومان</strong></div>
-                <div>۳ قسط ماهانه: <strong>{formatPrice(installmentAmount)} تومان</strong></div>
-              </div>
-            </div>
-          )}
         </div>
+          )
+        })()}
 
         {/* 4. خلاصه سفارش */}
         <div className="rounded-[16px] border border-slate-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 p-3.5 space-y-2 text-xs shadow-2xs">
