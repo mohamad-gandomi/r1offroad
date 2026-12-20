@@ -131,14 +131,16 @@ export default function ProductDetailPage() {
   }
 
   const handleShare = () => {
+    const shortCode = product.pccId ? product.pccId.slice(0, 8) : product.id
+    const shareUrl = `${window.location.origin}/p/${encodeURIComponent(shortCode)}`
     if (typeof navigator !== "undefined" && navigator.share) {
       navigator.share({
         title: product.title,
         text: product.subtitle,
-        url: window.location.href,
+        url: shareUrl,
       }).catch(() => {})
     } else if (typeof navigator !== "undefined" && navigator.clipboard) {
-      navigator.clipboard.writeText(window.location.href)
+      navigator.clipboard.writeText(shareUrl)
       setCopiedShare(true)
       setTimeout(() => setCopiedShare(false), 2000)
     }
