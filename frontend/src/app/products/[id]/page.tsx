@@ -71,8 +71,13 @@ export default function ProductDetailPage() {
   const { products } = usePccCatalog()
 
   const product =
-    products.find((p) => p.id === productId || p.pccId === productId || p.slug === productId) ||
-    products[0]
+    products.find(
+      (p) =>
+        p.id === productId ||
+        p.pccId === productId ||
+        (productId?.length >= 6 && p.pccId?.startsWith(productId)) ||
+        p.slug === productId
+    ) || products[0]
 
   const galleryImages =
     product.gallery && product.gallery.length > 1

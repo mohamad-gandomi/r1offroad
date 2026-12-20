@@ -3,11 +3,17 @@ import { NextResponse } from "next/server"
 export const dynamic = "force-dynamic"
 
 const SITE_URL = (process.env.NEXT_PUBLIC_SITE_URL || "https://r1offroad.ir").replace(/\/$/, "")
-const API_URL = (
-  process.env.PCC_INTERNAL_API_URL ||
-  process.env.NEXT_PUBLIC_PCC_API_URL ||
-  "http://127.0.0.1:4000/api/v1"
-).replace(/\/$/, "")
+const API_URLS = Array.from(
+  new Set(
+    [
+      process.env.PCC_INTERNAL_API_URL,
+      "http://127.0.0.1:4000/api/v1",
+      process.env.NEXT_PUBLIC_PCC_API_URL,
+    ]
+      .filter((v): v is string => Boolean(v))
+      .map((v) => v.replace(/\/$/, ""))
+  )
+)
 
 interface RawProduct {
   id: string
@@ -26,12 +32,13 @@ export async function GET(
     return NextResponse.redirect(`${SITE_URL}/products`, 307)
   }
 
-  try {
-    const res = await fetch(`${API_URL}/products?limit=200`, {
-      cache: "no-store",
-      signal: AbortSignal.timeout(5000),
-    })
-    if (res.ok) {
+  for (const apiUrl of API_URLS) {
+    try {
+      const res = await fetch(`${apiUrl}/products?limit=500`, {
+        cache: "no-store",
+        signal: AbortSignal.timeout(5000),
+      })
+      if (!res.ok) continue
       const json = await res.json().catch(() => null)
       const raw = json?.data
       const list: RawProduct[] = Array.isArray(raw) ? raw : raw?.items || []
@@ -51,9 +58,9 @@ export async function GET(
         const target = specs.find((s) => s.label === "frontId")?.value || match.slug || match.id
         return NextResponse.redirect(`${SITE_URL}/products/${encodeURIComponent(target)}`, 307)
       }
+    } catch {
+      // Try next API origin
     }
-  } catch {
-    // Fall through to products list if lookup fails
   }
 
   return NextResponse.redirect(`${SITE_URL}/products/${encodeURIComponent(code)}`, 307)
