@@ -87,11 +87,17 @@ function LoginFlowContent() {
   const handlePhoneRegister = async (e: React.FormEvent) => {
     e.preventDefault()
     setAuthError("")
+    const fn = regFirstName.trim()
+    const ln = regLastName.trim()
+    if (!fn || !ln || fn.toLowerCase() === "customer" || ln.toLowerCase() === "customer") {
+      setAuthError("لطفاً نام و نام خانوادگی معتبر وارد نمایید.")
+      return
+    }
     setLoading(true)
     const res = await registerWithPhone({
       phone: regPhone,
-      firstName: regFirstName,
-      lastName: regLastName,
+      firstName: fn,
+      lastName: ln,
       password: regPassword,
     })
     setLoading(false)
@@ -165,11 +171,18 @@ function LoginFlowContent() {
 
   const handleProfileSubmit = (e: React.FormEvent) => {
     e.preventDefault()
+    const fn = firstName.trim()
+    const ln = lastName.trim()
+    if (!fn || !ln || fn.toLowerCase() === "customer" || ln.toLowerCase() === "customer") {
+      setOtpError("لطفاً نام و نام خانوادگی معتبر خود را وارد کنید.")
+      return
+    }
+    setOtpError("")
     const birthDate =
       birthYear && birthMonth && birthDay ? `${birthYear}/${birthMonth}/${birthDay}` : undefined
     completeProfile({
-      firstName: firstName.trim() || "کاربر",
-      lastName: lastName.trim() || "آفرود",
+      firstName: fn,
+      lastName: ln,
       workshopName: workshopName.trim() || undefined,
       birthDate,
       nationalId: nationalId.trim() || undefined,

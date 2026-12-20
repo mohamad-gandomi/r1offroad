@@ -163,8 +163,31 @@ export default function CheckoutPage() {
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault()
     if (submitting) return
-    setSubmitting(true)
     setCheckoutError(null)
+
+    const resolvedName = (
+      isLoggedIn
+        ? `${user?.firstName || ""} ${user?.lastName || ""}`.trim()
+        : guestName.trim()
+    )
+    const resolvedPhone = latinDigits(
+      isLoggedIn ? user?.phone || "" : guestPhone || ""
+    ).replace(/\s+/g, "")
+
+    if (!resolvedName || resolvedName.toLowerCase() === "customer") {
+      setCheckoutError(
+        isLoggedIn
+          ? "لطفاً نام و نام خانوادگی خود را در بخش اطلاعات کاربری تکمیل کنید."
+          : "لطفاً نام و نام خانوادگی تحویل‌گیرنده را وارد کنید."
+      )
+      return
+    }
+    if (!/^09\d{9}$/.test(resolvedPhone)) {
+      setCheckoutError("لطفاً شماره موبایل معتبر ۱۱ رقمی (شروع با ۰۹) وارد کنید.")
+      return
+    }
+
+    setSubmitting(true)
 
     let orderId = "R1-" + Math.floor(100000 + Math.random() * 900000)
     let resolvedAmount = payableAmount
@@ -195,12 +218,8 @@ export default function CheckoutPage() {
         .filter((x): x is { productId: string; variantId?: string; quantity: number } => x !== null)
 
       if (orderItems.length > 0) {
-        const customerName = isLoggedIn
-          ? `${user?.firstName || ""} ${user?.lastName || ""}`.trim() || "مشتری آروان آفرود"
-          : guestName.trim() || "مشتری میهمان"
-        const customerPhone = latinDigits(
-          isLoggedIn ? user?.phone || "09121234567" : guestPhone || "09121234567"
-        )
+        const customerName = resolvedName
+        const customerPhone = resolvedPhone
         const methodMap: Record<PaymentType, string> = {
           gateway: onlineGateway,
           card: "BANK_TRANSFER",
@@ -278,10 +297,8 @@ export default function CheckoutPage() {
       }
 
       if (typeof window !== "undefined") {
-        const customerName = isLoggedIn
-          ? `${user?.firstName || ""} ${user?.lastName || ""}`.trim() || "مشتری آروان آفرود"
-          : guestName.trim() || "مشتری میهمان"
-        const customerPhone = isLoggedIn ? user?.phone || "۰۹۱۲۱۲۳۴۵۶۷" : guestPhone || "۰۹۱۲۱۲۳۴۵۶۷"
+        const customerName = resolvedName
+        const customerPhone = resolvedPhone
         sessionStorage.setItem(
           "r1offroad_last_order",
           JSON.stringify({
