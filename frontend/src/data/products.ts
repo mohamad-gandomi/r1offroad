@@ -4,6 +4,7 @@ export interface ProductVariant {
   name: string
   priceAddon: number
   description: string
+  image?: string
 }
 
 export interface Product {

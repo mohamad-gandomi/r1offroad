@@ -37,6 +37,7 @@ export interface PccVariantRaw {
   compareAtPrice?: string | number | null
   stockQuantity?: number
   isActive?: boolean
+  image?: string | null
   attributeValues?: Array<{
     attributeValue?: {
       name?: string
@@ -233,6 +234,7 @@ export function mapPccProduct(
             name: attrLabel || v.sku,
             priceAddon,
             description: v.stockQuantity !== undefined ? `موجودی: ${v.stockQuantity}` : v.sku,
+            image: v.image || undefined,
           }
         })
       : raw.productType && raw.productType !== "SIMPLE"

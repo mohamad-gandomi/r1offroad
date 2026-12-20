@@ -26,6 +26,7 @@ import {
   Maximize2,
 } from "lucide-react"
 import { useCart } from "@/context/CartContext"
+import { MarkdownContent } from "@/components/shared/MarkdownContent"
 
 // Gallery images map for each product (product closeup + in-action overland setting)
 const PRODUCT_GALLERY: Record<string, string[]> = {
@@ -79,10 +80,14 @@ export default function ProductDetailPage() {
         p.slug === productId
     ) || products[0]
 
-  const galleryImages =
-    product.gallery && product.gallery.length > 1
+  const baseGalleryImages =
+    product.gallery && product.gallery.length > 0
       ? product.gallery
       : PRODUCT_GALLERY[product.id] || [product.image]
+  const variantImages = (product.variants || [])
+    .map((v) => v.image)
+    .filter((img): img is string => Boolean(img))
+  const galleryImages = Array.from(new Set([...baseGalleryImages, ...variantImages]))
   const [activeImageIndex, setActiveImageIndex] = useState(0)
 
   // Lightbox & Zoom states
@@ -424,7 +429,13 @@ export default function ProductDetailPage() {
               <button
                 key={v.id}
                 type="button"
-                onClick={() => setSelectedVariant(v)}
+                onClick={() => {
+                  setSelectedVariant(v)
+                  if (v.image) {
+                    const idx = galleryImages.indexOf(v.image)
+                    if (idx !== -1) setActiveImageIndex(idx)
+                  }
+                }}
                 className={`p-2.5 rounded-xl border text-right text-xs transition-all ${
                   selectedVariant?.id === v.id
                     ? "bg-red-50 dark:bg-red-950/20 border-red-600 text-zinc-900 dark:text-zinc-100 font-bold shadow-2xs"
@@ -491,9 +502,10 @@ export default function ProductDetailPage() {
           <Info className="w-4 h-4 text-red-600" />
           <span>درباره محصول</span>
         </h3>
-        <p className="text-xs text-slate-600 dark:text-zinc-300 leading-relaxed text-justify">
-          {product.description}
-        </p>
+        <MarkdownContent
+          content={product.description}
+          className="text-xs text-slate-600 dark:text-zinc-300"
+        />
       </div>
 
       {/* Sticky Bottom Action Bar (Sodaneh Style: Quantity Counter on Left, Add Button on Right in RTL) */}
