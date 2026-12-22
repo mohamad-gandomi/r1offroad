@@ -2,13 +2,14 @@
 
 import React, { useState } from "react"
 import Link from "next/link"
-import { PRODUCTS } from "@/data/products"
+import { usePccCatalog } from "@/lib/pcc-catalog"
 import { formatPrice, toPersianDigits } from "@/lib/utils"
 import { ArrowRight, Compass, Fuel, Droplet, Users, Calendar, Plus, CheckCircle2, ShoppingBag } from "lucide-react"
 import { useCart } from "@/context/CartContext"
 
 export default function TripCalculatorPage() {
   const { addItem } = useCart()
+  const { products } = usePccCatalog()
   const [people, setPeople] = useState<number>(3)
   const [days, setDays] = useState<number>(2)
   const [terrain, setTerrain] = useState<"desert" | "mountain" | "forest">("desert")
@@ -24,9 +25,9 @@ export default function TripCalculatorPage() {
   // Number of 20L jerry cans needed
   const jerryCansNeeded = Math.ceil(recommendedFuelLiters / 20)
 
-  // Recommend jerry can product and tent
-  const jerryCanProduct = PRODUCTS.find((p) => p.id === "r1-jerry-can-fuel-20l")
-  const strapProduct = PRODUCTS.find((p) => p.id === "r1-snatch-strap-10t")
+  // Recommend jerry can and strap products from live catalog (no demo fallback)
+  const jerryCanProduct = products.find((p) => p.category === "storage" || /گالن/.test(p.title))
+  const strapProduct = products.find((p) => p.category === "recovery" || /تسمه|ریکاوری/.test(p.title))
 
   return (
     <div className="space-y-4 pb-20">

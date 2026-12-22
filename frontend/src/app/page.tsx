@@ -7,6 +7,7 @@ import { PromoSlider } from "@/components/home/PromoSlider"
 import { CategoryGrid } from "@/components/home/CategoryGrid"
 import { ProductListCard } from "@/components/shared/ProductListCard"
 import { InfiniteScrollSentinel } from "@/components/shared/InfiniteScrollSentinel"
+import { FilterPillsSkeleton, ProductListSkeleton } from "@/components/shared/StoreSkeletons"
 import { FilterModal, FilterCriteria, INITIAL_FILTERS } from "@/components/shared/FilterModal"
 import { useInfinitePccProducts } from "@/lib/pcc-catalog"
 import { toPersianDigits } from "@/lib/utils"
@@ -38,6 +39,7 @@ export default function HomePage() {
     total,
     hasMore,
     isLoading,
+    isCategoriesLoading,
     isLoadingMore,
     isSynced,
     loadMore,
@@ -85,41 +87,13 @@ export default function HomePage() {
     isDraggingRef.current = false
   }
 
-  const filteredProducts = isSynced
-    ? products.filter((p) => {
-        if (filters.categories.length > 0 && !filters.categories.includes(p.category) && !(p.subcategorySlug && filters.categories.includes(p.subcategorySlug))) return false
-        if (filters.brands && filters.brands.length > 0 && !filters.brands.includes(p.brand)) return false
-        if (filters.onlyInStock && !p.inStock) return false
-        if (filters.onlyDiscounted && (!p.discountPercent || p.discountPercent <= 0)) return false
-        return true
-      })
-    : products.filter((p) => {
-        if (selectedCategory && p.category !== selectedCategory) return false
-        if (selectedSubcategory && p.subcategorySlug !== selectedSubcategory) return false
-        if (filters.categories.length > 0 && !filters.categories.includes(p.category) && !(p.subcategorySlug && filters.categories.includes(p.subcategorySlug))) return false
-        if (filters.brands && filters.brands.length > 0 && !filters.brands.includes(p.brand)) return false
-        if (filters.minPrice !== null && p.basePrice < filters.minPrice) return false
-        if (filters.maxPrice !== null && p.basePrice > filters.maxPrice) return false
-        if (filters.onlyInStock && !p.inStock) return false
-        if (filters.onlyDiscounted && (!p.discountPercent || p.discountPercent <= 0)) return false
-
-        if (searchQuery.trim() !== "") {
-          const q = searchQuery.trim().toLowerCase()
-          const match =
-            p.title.toLowerCase().includes(q) ||
-            p.subtitle.toLowerCase().includes(q) ||
-            p.categoryLabel.toLowerCase().includes(q) ||
-            p.brand.toLowerCase().includes(q) ||
-            p.description.toLowerCase().includes(q)
-          if (!match) return false
-        }
-
-        return true
-      }).sort((a, b) => {
-        if (sortBy === "price-asc") return a.basePrice - b.basePrice
-        if (sortBy === "price-desc") return b.basePrice - a.basePrice
-        return 0
-      })
+  const filteredProducts = products.filter((p) => {
+    if (filters.categories.length > 0 && !filters.categories.includes(p.category) && !(p.subcategorySlug && filters.categories.includes(p.subcategorySlug))) return false
+    if (filters.brands && filters.brands.length > 0 && !filters.brands.includes(p.brand)) return false
+    if (filters.onlyInStock && !p.inStock) return false
+    if (filters.onlyDiscounted && (!p.discountPercent || p.discountPercent <= 0)) return false
+    return true
+  })
 
   const displayTotal = isSynced && !hasClientOnlyFilters ? total : filteredProducts.length
 
@@ -156,6 +130,7 @@ export default function HomePage() {
         selectedCategory={selectedCategory}
         onSelectCategory={handleSelectCategory}
         categories={categories}
+        isLoading={isCategoriesLoading}
       />
 
       {/* 4. Recommended Section Title & Filter Pills */}
@@ -166,9 +141,13 @@ export default function HomePage() {
               <Sparkles className="w-4 h-4 text-red-600" />
               <span>پیشنهادهای ویژه</span>
             </h3>
-            <span className="text-[10px] text-zinc-500 dark:text-zinc-400 font-bold bg-slate-100 dark:bg-zinc-800 px-2 py-0.5 rounded-full">
-              {toPersianDigits(displayTotal)} کالا
-            </span>
+            {isLoading && !isSynced ? (
+              <span className="h-5 w-14 rounded-full bg-slate-200 dark:bg-zinc-800 animate-pulse inline-block" />
+            ) : (
+              <span className="text-[10px] text-zinc-500 dark:text-zinc-400 font-bold bg-slate-100 dark:bg-zinc-800 px-2 py-0.5 rounded-full">
+                {toPersianDigits(displayTotal)} کالا
+              </span>
+            )}
           </div>
           <Link href="/products" className="text-[11px] font-bold text-red-600 dark:text-red-400 hover:underline">
             کاتالوگ کامل
@@ -224,7 +203,9 @@ export default function HomePage() {
           </button>
 
           {/* Dynamic Category / Subcategory Pills (from PCC) */}
-          {activeCategoryObj && activeCategoryObj.children.length > 0 ? (
+          {isCategoriesLoading ? (
+            <FilterPillsSkeleton count={5} />
+          ) : activeCategoryObj && activeCategoryObj.children.length > 0 ? (
             <>
               <button
                 onClick={() => setSelectedSubcategory(null)}
@@ -307,7 +288,11 @@ export default function HomePage() {
         )}
 
         {/* Product Horizontal List Cards */}
-        {filteredProducts.length === 0 ? (
+        {isLoading ? (
+          <div className="mt-2">
+            <ProductListSkeleton count={5} />
+          </div>
+        ) : filteredProducts.length === 0 ? (
           <div className="rounded-2xl border border-slate-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 p-8 text-center space-y-2 shadow-2xs my-4">
             <div className="w-12 h-12 rounded-full bg-slate-100 dark:bg-zinc-800 text-slate-400 flex items-center justify-center mx-auto">
               <PackageX className="w-6 h-6" />

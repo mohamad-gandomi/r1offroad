@@ -1,5 +1,4 @@
 import type { MetadataRoute } from "next"
-import { PRODUCTS } from "@/data/products"
 
 export const dynamic = "force-dynamic"
 
@@ -53,20 +52,6 @@ async function getProductEntries(): Promise<MetadataRoute.Sitemap> {
     }
   } catch {
     // Fall back to static product list below if API is unavailable
-  }
-
-  if (entries.length === 0) {
-    for (const product of PRODUCTS) {
-      const id = product.id || product.slug
-      if (!id || seen.has(id)) continue
-      seen.add(id)
-      entries.push({
-        url: `${SITE_URL}/products/${encodeURIComponent(id)}`,
-        lastModified: now,
-        changeFrequency: "weekly",
-        priority: 0.8,
-      })
-    }
   }
 
   return entries

@@ -10,7 +10,6 @@ import { useAuth } from "@/context/AuthContext"
 import { useStoreSettings } from "@/context/StoreSettingsContext"
 import { ThemeToggle } from "@/context/ThemeContext"
 import { AddressModal } from "@/components/home/AddressModal"
-import { PRODUCTS } from "@/data/products"
 import { usePccCatalog } from "@/lib/pcc-catalog"
 import { formatPrice, toPersianDigits } from "@/lib/utils"
 
@@ -26,7 +25,7 @@ export function HomeHeader({ onSearch }: HomeHeaderProps) {
   const { items } = useCart()
   const { isLoggedIn, selectedAddress } = useAuth()
   const { store } = useStoreSettings()
-  const { products } = usePccCatalog()
+  const { products, isLoading: isCatalogLoading } = usePccCatalog()
   const searchContainerRef = useRef<HTMLDivElement>(null)
   const cartCount = items.length
 
@@ -179,7 +178,19 @@ export function HomeHeader({ onSearch }: HomeHeaderProps) {
         {/* Live Search Results Dropdown */}
         {isSearchOpen && (
           <div className="absolute top-full left-0 right-0 mt-2 bg-white dark:bg-zinc-900 rounded-2xl shadow-2xl border border-slate-200 dark:border-zinc-800 overflow-hidden max-h-[390px] overflow-y-auto divide-y divide-slate-100 dark:divide-zinc-800/70 z-50 animate-in fade-in slide-in-from-top-1 duration-150">
-            {searchResults.length > 0 ? (
+            {isCatalogLoading ? (
+              <div className="p-2 space-y-2 animate-pulse">
+                {[0, 1, 2].map((i) => (
+                  <div key={i} className="flex items-center gap-3 p-2">
+                    <div className="w-12 h-12 rounded-xl bg-slate-200 dark:bg-zinc-800 shrink-0" />
+                    <div className="flex-1 space-y-1.5">
+                      <div className="h-3.5 w-3/4 rounded bg-slate-200 dark:bg-zinc-800" />
+                      <div className="h-2.5 w-1/2 rounded bg-slate-200/70 dark:bg-zinc-800/70" />
+                    </div>
+                  </div>
+                ))}
+              </div>
+            ) : searchResults.length > 0 ? (
               <>
                 <div className="px-3.5 py-2 text-[11px] font-bold text-slate-500 dark:text-zinc-400 bg-slate-50 dark:bg-zinc-950 flex justify-between items-center">
                   <span>نتایج برای «{val}»</span>

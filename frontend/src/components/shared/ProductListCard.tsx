@@ -60,8 +60,12 @@ export function ProductListCard({ product }: ProductListCardProps) {
 
           {/* Badges Row */}
           <div className="flex items-center gap-1.5 mt-2">
-            <span className="text-[10px] font-medium text-slate-600 dark:text-zinc-300 bg-slate-100 dark:bg-zinc-800 px-2 py-0.5 rounded-md">
-              موجود
+            <span className={`text-[10px] font-medium px-2 py-0.5 rounded-md ${
+              product.inStock
+                ? "text-slate-600 dark:text-zinc-300 bg-slate-100 dark:bg-zinc-800"
+                : "text-amber-700 dark:text-amber-400 bg-amber-500/10"
+            }`}>
+              {product.inStock ? "موجود" : "ناموجود"}
             </span>
             <span className="text-[10px] font-bold text-red-600 dark:text-red-400 bg-red-600/10 dark:bg-red-500/10 border border-red-500/20 px-2 py-0.5 rounded-md">
               {product.categoryLabel}

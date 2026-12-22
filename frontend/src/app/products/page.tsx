@@ -6,6 +6,11 @@ import { useSearchParams } from "next/navigation"
 import { useInfinitePccProducts } from "@/lib/pcc-catalog"
 import { ProductListCard } from "@/components/shared/ProductListCard"
 import { InfiniteScrollSentinel } from "@/components/shared/InfiniteScrollSentinel"
+import {
+  CategoryCarouselSkeleton,
+  FilterPillsSkeleton,
+  ProductListSkeleton,
+} from "@/components/shared/StoreSkeletons"
 import { FilterModal, FilterCriteria, INITIAL_FILTERS } from "@/components/shared/FilterModal"
 import {
   Search,
@@ -80,6 +85,7 @@ function ProductsPageContent() {
     total,
     hasMore,
     isLoading,
+    isCategoriesLoading,
     isLoadingMore,
     isSynced,
     loadMore,
@@ -102,42 +108,14 @@ function ProductsPageContent() {
     ? categories.find((c) => c.slug === selectedCategory) || null
     : null
 
-  // Filter & Sort Logic (server handles category/search/price/sort once synced; client handles remaining filters)
-  const filtered = isSynced
-    ? products.filter((p) => {
-        if (filters.categories.length > 0 && !filters.categories.includes(p.category) && !(p.subcategorySlug && filters.categories.includes(p.subcategorySlug))) return false
-        if (filters.brands && filters.brands.length > 0 && !filters.brands.includes(p.brand)) return false
-        if (filters.onlyInStock && !p.inStock) return false
-        if (filters.onlyDiscounted && (!p.discountPercent || p.discountPercent <= 0)) return false
-        return true
-      })
-    : products.filter((p) => {
-        if (selectedCategory && p.category !== selectedCategory) return false
-        if (selectedSubcategory && p.subcategorySlug !== selectedSubcategory) return false
-        if (filters.categories.length > 0 && !filters.categories.includes(p.category) && !(p.subcategorySlug && filters.categories.includes(p.subcategorySlug))) return false
-        if (filters.brands && filters.brands.length > 0 && !filters.brands.includes(p.brand)) return false
-        if (filters.minPrice !== null && p.basePrice < filters.minPrice) return false
-        if (filters.maxPrice !== null && p.basePrice > filters.maxPrice) return false
-        if (filters.onlyInStock && !p.inStock) return false
-        if (filters.onlyDiscounted && (!p.discountPercent || p.discountPercent <= 0)) return false
-
-        if (searchQuery.trim() !== "") {
-          const q = searchQuery.trim().toLowerCase()
-          const match =
-            p.title.toLowerCase().includes(q) ||
-            p.subtitle.toLowerCase().includes(q) ||
-            p.categoryLabel.toLowerCase().includes(q) ||
-            p.brand.toLowerCase().includes(q) ||
-            p.description.toLowerCase().includes(q)
-          if (!match) return false
-        }
-
-        return true
-      }).sort((a, b) => {
-        if (sortBy === "price-asc") return a.basePrice - b.basePrice
-        if (sortBy === "price-desc") return b.basePrice - a.basePrice
-        return 0
-      })
+  // Filter & Sort Logic (server handles category/search/price/sort; client handles remaining filters)
+  const filtered = products.filter((p) => {
+    if (filters.categories.length > 0 && !filters.categories.includes(p.category) && !(p.subcategorySlug && filters.categories.includes(p.subcategorySlug))) return false
+    if (filters.brands && filters.brands.length > 0 && !filters.brands.includes(p.brand)) return false
+    if (filters.onlyInStock && !p.inStock) return false
+    if (filters.onlyDiscounted && (!p.discountPercent || p.discountPercent <= 0)) return false
+    return true
+  })
 
   const displayTotal = isSynced && !hasClientOnlyFilters ? total : filtered.length
 
@@ -185,49 +163,53 @@ function ProductsPageContent() {
       </div>
 
       {/* Horizontal Category Carousel (from PCC) */}
-      <div
-        className="flex items-center justify-start gap-2.5 overflow-x-auto no-scrollbar scrollbar-none py-1 select-none touch-pan-x"
-        dir="rtl"
-      >
-        {[
-          { slug: "all", name: "همه کالاها" },
-          ...categories.map((c) => ({ slug: c.slug, name: c.name })),
-        ].map((cat) => {
-          const isSelected =
-            cat.slug === "all" ? selectedCategory === null : selectedCategory === cat.slug
-          const IconComponent = ICON_BY_SLUG[cat.slug] || Grid
+      {isCategoriesLoading ? (
+        <CategoryCarouselSkeleton count={6} />
+      ) : (
+        <div
+          className="flex items-center justify-start gap-2.5 overflow-x-auto no-scrollbar scrollbar-none py-1 select-none touch-pan-x"
+          dir="rtl"
+        >
+          {[
+            { slug: "all", name: "همه کالاها" },
+            ...categories.map((c) => ({ slug: c.slug, name: c.name })),
+          ].map((cat) => {
+            const isSelected =
+              cat.slug === "all" ? selectedCategory === null : selectedCategory === cat.slug
+            const IconComponent = ICON_BY_SLUG[cat.slug] || Grid
 
-          return (
-            <button
-              key={cat.slug}
-              type="button"
-              onClick={() => handleSelectCategory(cat.slug === "all" ? null : cat.slug)}
-              className="flex flex-col items-center shrink-0 group cursor-pointer text-center"
-            >
-              <div
-                className={`w-[60px] h-[60px] rounded-2xl border flex items-center justify-center p-2.5 transition-all ${
-                  isSelected
-                    ? "bg-red-600 text-white border-red-600 shadow-md scale-105"
-                    : "bg-white dark:bg-zinc-900 border-slate-200/90 dark:border-zinc-800 text-slate-700 dark:text-zinc-300 group-hover:scale-105 shadow-2xs"
-                }`}
+            return (
+              <button
+                key={cat.slug}
+                type="button"
+                onClick={() => handleSelectCategory(cat.slug === "all" ? null : cat.slug)}
+                className="flex flex-col items-center shrink-0 group cursor-pointer text-center"
               >
-                <IconComponent
-                  className={`w-7 h-7 transition-transform group-hover:scale-110 ${
-                    isSelected ? "text-white" : "text-red-600 dark:text-red-500"
+                <div
+                  className={`w-[60px] h-[60px] rounded-2xl border flex items-center justify-center p-2.5 transition-all ${
+                    isSelected
+                      ? "bg-red-600 text-white border-red-600 shadow-md scale-105"
+                      : "bg-white dark:bg-zinc-900 border-slate-200/90 dark:border-zinc-800 text-slate-700 dark:text-zinc-300 group-hover:scale-105 shadow-2xs"
                   }`}
-                />
-              </div>
-              <span
-                className={`text-[10.5px] mt-1.5 font-bold leading-tight truncate max-w-[74px] ${
-                  isSelected ? "text-red-600 dark:text-red-400 font-black" : "text-slate-700 dark:text-zinc-300"
-                }`}
-              >
-                {cat.name}
-              </span>
-            </button>
-          )
-        })}
-      </div>
+                >
+                  <IconComponent
+                    className={`w-7 h-7 transition-transform group-hover:scale-110 ${
+                      isSelected ? "text-white" : "text-red-600 dark:text-red-500"
+                    }`}
+                  />
+                </div>
+                <span
+                  className={`text-[10.5px] mt-1.5 font-bold leading-tight truncate max-w-[74px] ${
+                    isSelected ? "text-red-600 dark:text-red-400 font-black" : "text-slate-700 dark:text-zinc-300"
+                  }`}
+                >
+                  {cat.name}
+                </span>
+              </button>
+            )
+          })}
+        </div>
+      )}
 
       {/* Search Bar Input */}
       <div className="relative">
@@ -297,7 +279,9 @@ function ProductsPageContent() {
         </button>
 
         {/* Dynamic Subcategories (when a main category is selected) or Main Categories from PCC */}
-        {activeCategoryObj && activeCategoryObj.children.length > 0 ? (
+        {isCategoriesLoading ? (
+          <FilterPillsSkeleton count={5} />
+        ) : activeCategoryObj && activeCategoryObj.children.length > 0 ? (
           <>
             <button
               type="button"
@@ -361,10 +345,14 @@ function ProductsPageContent() {
       </div>
 
       {/* Product Count Label (e.g. ۶۱ کالا در ...) */}
-      <div className="flex items-center justify-between text-xs text-slate-500 dark:text-zinc-400 px-1 pt-1">
-        <span>
-          {toPersianDigits(displayTotal)} کالا در {currentCategoryLabel}
-        </span>
+      <div className="flex items-center justify-between text-xs text-slate-500 dark:text-zinc-400 px-1 pt-1 min-h-[20px]">
+        {isLoading && !isSynced ? (
+          <span className="h-3.5 w-36 rounded bg-slate-200 dark:bg-zinc-800 animate-pulse inline-block" />
+        ) : (
+          <span>
+            {toPersianDigits(displayTotal)} کالا در {currentCategoryLabel}
+          </span>
+        )}
         {hasActiveFilters && (
           <button
             type="button"
@@ -378,7 +366,9 @@ function ProductsPageContent() {
 
       {/* Products List Cards */}
       <div className="space-y-3">
-        {filtered.length > 0 ? (
+        {isLoading ? (
+          <ProductListSkeleton count={6} />
+        ) : filtered.length > 0 ? (
           <>
             {filtered.map((product) => (
               <ProductListCard key={product.pccId || product.id} product={product} />
@@ -430,7 +420,21 @@ function ProductsPageContent() {
 
 export default function ProductsPage() {
   return (
-    <Suspense fallback={<div className="py-12 text-center text-xs text-slate-400">در حال بارگذاری...</div>}>
+    <Suspense
+      fallback={
+        <div className="space-y-4 pb-20">
+          <div className="flex items-center justify-between py-1 animate-pulse">
+            <div className="w-9 h-9 rounded-xl bg-slate-200 dark:bg-zinc-800" />
+            <div className="h-5 w-32 rounded bg-slate-200 dark:bg-zinc-800" />
+            <div className="w-9 h-9 rounded-xl bg-slate-200 dark:bg-zinc-800" />
+          </div>
+          <CategoryCarouselSkeleton count={6} />
+          <div className="h-[48px] sm:h-[50px] rounded-2xl bg-slate-200/80 dark:bg-zinc-900 animate-pulse" />
+          <FilterPillsSkeleton count={5} />
+          <ProductListSkeleton count={6} />
+        </div>
+      }
+    >
       <ProductsPageContent />
     </Suspense>
   )

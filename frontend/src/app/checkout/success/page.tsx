@@ -56,7 +56,7 @@ function SuccessContent() {
   const [snapshot, setSnapshot] = useState<OrderSnapshot | null>(null)
   const paymentState = searchParams.get("payment")
   const isPaymentPending = paymentState === "pending"
-  const orderId = searchParams.get("id") || snapshot?.orderId || searchParams.get("orderId") || "R1-800171"
+  const orderId = searchParams.get("id") || snapshot?.orderId || searchParams.get("orderId") || ""
   const amountParam = parseInt(searchParams.get("amount") || "0", 10)
   const methodParam = searchParams.get("method") || "gateway"
   const [copiedOrder, setCopiedOrder] = useState(false)
@@ -77,9 +77,9 @@ function SuccessContent() {
     }
   }, [])
 
-  const displayAmount = snapshot?.totalPayable || amountParam || 58500000
+  const displayAmount = snapshot?.totalPayable || amountParam || 0
   const displayMethod = PAYMENT_LABELS[snapshot?.paymentMethod || methodParam] || "پرداخت آنلاین"
-  const cardNumber = "6037-9975-1234-5678"
+  const cardNumber = ""
   const persianDate = new Date(snapshot?.createdAt || Date.now()).toLocaleDateString("fa-IR", {
     year: "numeric",
     month: "2-digit",
@@ -87,16 +87,7 @@ function SuccessContent() {
   })
 
   const invoiceItems: InvoiceItem[] =
-    snapshot?.items && snapshot.items.length > 0
-      ? snapshot.items
-      : [
-          {
-            id: "sample",
-            title: "تجهیزات تخصصی آفرود و کمپینگ آروان آفرود",
-            quantity: 1,
-            unitPrice: displayAmount,
-          },
-        ]
+    snapshot?.items && snapshot.items.length > 0 ? snapshot.items : []
 
   const handleCopyOrder = () => {
     navigator.clipboard.writeText(orderId)

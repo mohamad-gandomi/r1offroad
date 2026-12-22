@@ -2,7 +2,7 @@
 
 import React, { useState, useMemo } from "react"
 import { X, Search, Check, Folder, ChevronLeft, RotateCcw } from "lucide-react"
-import { DEFAULT_PCC_CATEGORIES, PccCategoryNode } from "@/lib/pcc-catalog"
+import { PccCategoryNode } from "@/lib/pcc-catalog"
 
 export interface FilterCriteria {
   categories: string[]
@@ -37,7 +37,7 @@ export function FilterModal({
   currentFilters,
   onApplyFilters,
   onResetFilters,
-  categories = DEFAULT_PCC_CATEGORIES,
+  categories = [],
 }: FilterModalProps) {
   const [filters, setFilters] = useState<FilterCriteria>(currentFilters)
   const [catSearch, setCatSearch] = useState("")

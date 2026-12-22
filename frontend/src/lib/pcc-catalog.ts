@@ -1,7 +1,7 @@
 "use client"
 
 import { useCallback, useEffect, useRef, useState } from "react"
-import { PRODUCTS, Product } from "@/data/products"
+import type { Product } from "@/data/products"
 import { PccPageMeta, pccRequest, pccRequestWithMeta } from "@/lib/pcc"
 
 interface PccSpec {
@@ -68,6 +68,9 @@ export interface PccProductRaw {
   basePrice: string | number
   salePrice?: string | number | null
   stockQuantity?: number
+  manageStock?: boolean
+  rating?: number | null
+  reviewCount?: number | null
   dimensions?: string | null
   weight?: string | number | null
   specifications?: PccSpec[] | null
@@ -198,7 +201,6 @@ export function mapPccProduct(
   const specMap = new Map(specsList.map((s) => [s.label, s.value]))
 
   const frontId = specMap.get("frontId") || raw.slug
-  const localMatch = PRODUCTS.find((p) => p.id === frontId || p.slug === raw.slug)
 
   const activeRawVariants = Array.isArray(raw.variants)
     ? raw.variants.filter((v) => v.isActive !== false)
@@ -206,7 +208,7 @@ export function mapPccProduct(
   const variantPrices = activeRawVariants
     .map((v) => Number(v.price))
     .filter((n) => Number.isFinite(n) && n > 0)
-  const basePrice = Number(raw.basePrice) || (variantPrices.length > 0 ? Math.min(...variantPrices) : 0) || localMatch?.basePrice || 0
+  const basePrice = Number(raw.basePrice) || (variantPrices.length > 0 ? Math.min(...variantPrices) : 0)
   const salePrice = raw.salePrice ? Number(raw.salePrice) : null
   const effectiveBasePrice = salePrice && salePrice < basePrice ? salePrice : basePrice
   const mappedVariants =
@@ -237,13 +239,11 @@ export function mapPccProduct(
             image: v.image || undefined,
           }
         })
-      : raw.productType && raw.productType !== "SIMPLE"
-        ? []
-        : localMatch?.variants
+      : undefined
   const discountPercent =
     salePrice && salePrice < basePrice
       ? Math.round(((basePrice - salePrice) / basePrice) * 100)
-      : localMatch?.discountPercent
+      : undefined
 
   const rawCatSlug = raw.category?.slug || ""
   const parentInfo = rawCatSlug ? subToParentSlug?.get(rawCatSlug) : undefined
@@ -252,7 +252,6 @@ export function mapPccProduct(
   const resolvedRootSlug = (parentInfo?.slug ||
     (VALID_CATEGORIES.has(rawCatSlug as Product["category"]) ? rawCatSlug : undefined) ||
     fallbackInfo?.parent ||
-    localMatch?.category ||
     "recovery") as Product["category"]
 
   const specs: Record<string, string> = {}
@@ -262,33 +261,40 @@ export function mapPccProduct(
     }
   }
 
+  const inStock =
+    raw.manageStock === false
+      ? true
+      : raw.productType === "VARIABLE"
+        ? activeRawVariants.some((v) => (v.stockQuantity ?? 0) > 0)
+        : (raw.stockQuantity ?? 0) > 0
+
   return {
     pccId: raw.id,
     pccProductType: raw.productType,
     id: frontId,
     slug: raw.slug,
     title: raw.name,
-    subtitle: raw.shortDescription || localMatch?.subtitle || "",
+    subtitle: raw.shortDescription || "",
     category: resolvedRootSlug,
-    categoryLabel: parentInfo?.name || raw.category?.name || localMatch?.categoryLabel || "تجهیزات آفرود",
+    categoryLabel: parentInfo?.name || raw.category?.name || "تجهیزات آفرود",
     subcategorySlug: parentInfo ? rawCatSlug : fallbackInfo?.sub,
     subcategoryLabel: parentInfo ? raw.category?.name : undefined,
-    brand: specMap.get("brand") || localMatch?.brand || "R1 Offroad",
+    brand: specMap.get("brand") || "R1 Offroad",
     basePrice,
     discountPercent,
-    inStock: (raw.stockQuantity ?? 1) > 0,
-    rating: localMatch?.rating ?? 4.8,
-    reviewsCount: localMatch?.reviewsCount ?? 12,
-    warranty: specMap.get("warranty") || localMatch?.warranty || "۱۲ ماه گارانتی اصالت و سلامت فیزیکی",
-    image: raw.images?.[0]?.url || localMatch?.image || "/images/products/rooftop-tent.webp",
+    inStock,
+    rating: Number(raw.rating ?? 0),
+    reviewsCount: Number(raw.reviewCount ?? 0),
+    warranty: specMap.get("warranty") || "ضمانت اصالت و سلامت فیزیکی",
+    image: raw.images?.[0]?.url || "/images/logo.png",
     gallery: raw.images && raw.images.length > 0 ? raw.images.map((img) => img.url) : undefined,
-    weightKg: Number(raw.weight) || localMatch?.weightKg || 1,
-    material: specMap.get("material") || localMatch?.material || "",
-    dimensions: raw.dimensions || localMatch?.dimensions || "",
-    specs: Object.keys(specs).length > 0 ? specs : localMatch?.specs || {},
-    features: localMatch?.features || [],
+    weightKg: Number(raw.weight) || 0,
+    material: specMap.get("material") || "",
+    dimensions: raw.dimensions || "",
+    specs,
+    features: [],
     variants: mappedVariants,
-    description: raw.description || localMatch?.description || "",
+    description: raw.description || "",
   }
 }
 
@@ -417,21 +423,13 @@ export async function fetchPccProducts(): Promise<CatalogProduct[]> {
   return dedupeCatalogProducts(prodRes.items.map((item) => mapPccProduct(item, subToParent)))
 }
 
-const INITIAL_LOCAL_PRODUCTS: CatalogProduct[] = PRODUCTS.map((p) => {
-  const fb = PRODUCT_SUBCATEGORY_FALLBACK[p.id]
-  return {
-    ...p,
-    category: fb?.parent || p.category,
-    subcategorySlug: fb?.sub,
-  }
-})
-
 /**
- * Starts immediately with local products & categories (0ms render) and syncs full live catalog + hierarchy from PCC.
+ * Syncs full live catalog + hierarchy from PCC with zero demo fallback data.
  */
 export function usePccCatalog() {
-  const [products, setProducts] = useState<CatalogProduct[]>(INITIAL_LOCAL_PRODUCTS)
-  const [categories, setCategories] = useState<PccCategoryNode[]>(DEFAULT_PCC_CATEGORIES)
+  const [products, setProducts] = useState<CatalogProduct[]>([])
+  const [categories, setCategories] = useState<PccCategoryNode[]>([])
+  const [isLoading, setIsLoading] = useState(true)
   const [isSynced, setIsSynced] = useState(false)
 
   useEffect(() => {
@@ -443,28 +441,25 @@ export function usePccCatalog() {
       .then(([catData, prodRes]) => {
         if (!active) return
         let subToParent = new Map<string, { slug: string; name: string }>()
-        if (Array.isArray(catData) && catData.length > 0) {
+        if (Array.isArray(catData)) {
           const tree = buildCategoryTree(catData)
-          if (tree.length > 0) {
-            setCategories(tree)
-            subToParent = buildSubToParentMap(tree)
-          }
+          setCategories(tree)
+          subToParent = buildSubToParentMap(tree)
         }
-        const list = prodRes?.items || []
-        if (list.length > 0) {
-          setProducts(dedupeCatalogProducts(list.map((item) => mapPccProduct(item, subToParent))))
+        if (prodRes) {
+          setProducts(dedupeCatalogProducts(prodRes.items.map((item) => mapPccProduct(item, subToParent))))
           setIsSynced(true)
         }
       })
-      .catch(() => {
-        // Keep local fallback silently
+      .finally(() => {
+        if (active) setIsLoading(false)
       })
     return () => {
       active = false
     }
   }, [])
 
-  return { products, categories, isSynced }
+  return { products, categories, isLoading, isSynced }
 }
 
 export interface UseInfinitePccProductsOptions {
@@ -479,7 +474,7 @@ export interface UseInfinitePccProductsOptions {
 
 /**
  * Server-paginated catalog hook for automatic infinite scroll.
- * Automatically fetches remaining pages when `loadAll` is true (e.g. client-only filters).
+ * Never renders demo data; exposes loading flags for matching skeletons.
  */
 export function useInfinitePccProducts({
   pageSize = 12,
@@ -490,13 +485,14 @@ export function useInfinitePccProducts({
   sortBy = "default",
   loadAll = false,
 }: UseInfinitePccProductsOptions = {}) {
-  const [products, setProducts] = useState<CatalogProduct[]>(INITIAL_LOCAL_PRODUCTS)
-  const [categories, setCategories] = useState<PccCategoryNode[]>(DEFAULT_PCC_CATEGORIES)
-  const [total, setTotal] = useState<number>(INITIAL_LOCAL_PRODUCTS.length)
+  const [products, setProducts] = useState<CatalogProduct[]>([])
+  const [categories, setCategories] = useState<PccCategoryNode[]>([])
+  const [total, setTotal] = useState<number>(0)
   const [page, setPage] = useState<number>(1)
   const [totalPages, setTotalPages] = useState<number>(1)
   const [isSynced, setIsSynced] = useState(false)
   const [isLoading, setIsLoading] = useState(true)
+  const [isCategoriesLoading, setIsCategoriesLoading] = useState(true)
   const [isLoadingMore, setIsLoadingMore] = useState(false)
 
   const subToParentRef = useRef<Map<string, { slug: string; name: string }>>(new Map())
@@ -512,16 +508,17 @@ export function useInfinitePccProducts({
     let active = true
     pccRequest<PccCategoryRaw[]>("/categories")
       .then((catData) => {
-        if (!active || !Array.isArray(catData) || catData.length === 0) return
+        if (!active || !Array.isArray(catData)) return
         const tree = buildCategoryTree(catData)
-        if (tree.length > 0) {
-          categoriesLoadedRef.current = true
-          subToParentRef.current = buildSubToParentMap(tree)
-          setCategories(tree)
-        }
+        categoriesLoadedRef.current = true
+        subToParentRef.current = buildSubToParentMap(tree)
+        setCategories(tree)
       })
       .catch(() => {
-        // Keep default categories silently
+        // Keep empty categories without demo fallback
+      })
+      .finally(() => {
+        if (active) setIsCategoriesLoading(false)
       })
     return () => {
       active = false
@@ -634,6 +631,7 @@ export function useInfinitePccProducts({
     total,
     hasMore,
     isLoading,
+    isCategoriesLoading,
     isLoadingMore,
     isSynced,
     loadMore,

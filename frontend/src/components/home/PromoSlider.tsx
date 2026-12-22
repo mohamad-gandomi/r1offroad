@@ -3,8 +3,9 @@
 import React, { useState, useEffect } from "react"
 import Link from "next/link"
 import Image from "next/image"
-import { ChevronRight, ChevronLeft, Compass, ShieldCheck, Flame, Zap } from "lucide-react"
+import { ChevronLeft } from "lucide-react"
 import { pccRequest } from "@/lib/pcc"
+import { PromoSliderSkeleton } from "@/components/shared/StoreSkeletons"
 
 interface BannerSlide {
   id: string | number
@@ -30,51 +31,9 @@ interface PccBannerItem {
   buttonUrl?: string | null
 }
 
-const DEFAULT_SLIDES: BannerSlide[] = [
-  {
-    id: 1,
-    badge: "فصل ماجراجویی و کویر",
-    title: "چادرهای سقفی هاردشل آفرود R1",
-    subtitle: "باز و بسته شدن جک هیدرولیکی زیر ۶۰ ثانیه",
-    image: "/images/banners/banner-rooftop.webp",
-    href: "/products",
-    buttonText: "مشاهده اقلام",
-    altText: "چادرهای سقفی هاردشل آفرود R1",
-  },
-  {
-    id: 2,
-    badge: "تجهیزات نجات و امداد",
-    title: "ست‌های ریکاوری، تسمه و پمپ باد",
-    subtitle: "تسمه‌های جنبشی ۱۰ تن و شگل‌های الیافی نشکن",
-    image: "/images/banners/banner-recovery.webp",
-    href: "/products",
-    buttonText: "مشاهده اقلام",
-    altText: "ست‌های ریکاوری، تسمه و پمپ باد",
-  },
-  {
-    id: 3,
-    badge: "روشنایی تریل و دید شبانه",
-    title: "لایت‌بار منحنی ۱۲۰ وات ضدآب IP68",
-    subtitle: "پرتاب نور ۶۰۰ متری با چیپ‌های پرقدرت Cree آمریکا",
-    image: "/images/banners/banner-lighting.webp",
-    href: "/products",
-    buttonText: "مشاهده اقلام",
-    altText: "لایت‌بار منحنی ۱۲۰ وات ضدآب IP68",
-  },
-  {
-    id: 4,
-    badge: "خرید اقساطی اسنپ‌پی",
-    title: "خرید ۴ قسطه بدون ضامن و بهره",
-    subtitle: "تجهیز کامل خودرو و پرداخت آسان در ۴ ماه",
-    image: "/images/banners/banner-snapp.webp",
-    href: "/products",
-    buttonText: "مشاهده اقلام",
-    altText: "خرید ۴ قسطه بدون ضامن و بهره",
-  },
-]
-
 export function PromoSlider() {
-  const [slides, setSlides] = useState<BannerSlide[]>(DEFAULT_SLIDES)
+  const [slides, setSlides] = useState<BannerSlide[]>([])
+  const [isLoading, setIsLoading] = useState(true)
   const [current, setCurrent] = useState(0)
   const [isPaused, setIsPaused] = useState(false)
   const [touchStartX, setTouchStartX] = useState<number | null>(null)
@@ -84,7 +43,11 @@ export function PromoSlider() {
     let active = true
     pccRequest<{ items?: PccBannerItem[] }>("/banners/home.hero")
       .then((res) => {
-        if (!active || !Array.isArray(res?.items) || res.items.length === 0) return
+        if (!active) return
+        if (!Array.isArray(res?.items) || res.items.length === 0) {
+          setSlides([])
+          return
+        }
         const mapped: BannerSlide[] = res.items.map((item, idx) => ({
           id: item.id || idx + 1,
           badge: item.eyebrow || "",
@@ -95,12 +58,14 @@ export function PromoSlider() {
           buttonText: item.buttonText || (item.linkUrl ? "مشاهده اقلام" : ""),
           altText: item.altText || item.displayTitle || "بنر آروان آفرود",
         })).filter((item) => Boolean(item.image))
-        if (mapped.length === 0) return
         setSlides(mapped)
         setCurrent((c) => (c >= mapped.length ? 0 : c))
       })
       .catch(() => {
-        // Keep local fallback slides silently
+        if (active) setSlides([])
+      })
+      .finally(() => {
+        if (active) setIsLoading(false)
       })
     return () => {
       active = false
@@ -125,7 +90,7 @@ export function PromoSlider() {
   }
 
   const handleTouchEnd = () => {
-    if (!touchStartX || !touchEndX) return
+    if (!touchStartX || !touchEndX || slides.length <= 1) return
     const distance = touchStartX - touchEndX
     const isLeftSwipe = distance > 50
     const isRightSwipe = distance < -50
@@ -141,6 +106,14 @@ export function PromoSlider() {
     setTouchStartX(null)
     setTouchEndX(null)
     setIsPaused(false)
+  }
+
+  if (isLoading) {
+    return <PromoSliderSkeleton />
+  }
+
+  if (slides.length === 0) {
+    return null
   }
 
   return (

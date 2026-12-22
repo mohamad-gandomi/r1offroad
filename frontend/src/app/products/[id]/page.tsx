@@ -4,8 +4,9 @@ import React, { useState, useRef, useEffect } from "react"
 import { useParams, useRouter } from "next/navigation"
 import Link from "next/link"
 import Image from "next/image"
-import { PRODUCTS, ProductVariant } from "@/data/products"
+import type { ProductVariant } from "@/data/products"
 import { usePccCatalog } from "@/lib/pcc-catalog"
+import { ProductDetailSkeleton } from "@/components/shared/StoreSkeletons"
 import { formatPrice } from "@/lib/utils"
 import {
   ChevronRight,
@@ -28,63 +29,28 @@ import {
 import { useCart } from "@/context/CartContext"
 import { MarkdownContent } from "@/components/shared/MarkdownContent"
 
-// Gallery images map for each product (product closeup + in-action overland setting)
-const PRODUCT_GALLERY: Record<string, string[]> = {
-  "r1-rooftop-tent-hard": [
-    "/images/products/rooftop-tent.webp",
-    "/images/banners/banner-rooftop.webp",
-  ],
-  "r1-snatch-strap-10t": [
-    "/images/products/snatch-strap.webp",
-    "/images/banners/banner-recovery.webp",
-  ],
-  "r1-fridge-compressor-35l": [
-    "/images/products/car-fridge.webp",
-    "/images/banners/banner-snapp.webp",
-  ],
-  "r1-compressor-dual-cylinder": [
-    "/images/products/air-compressor.webp",
-    "/images/banners/banner-recovery.webp",
-  ],
-  "r1-lightbar-curved-120w": [
-    "/images/products/lightbar.webp",
-    "/images/banners/banner-lighting.webp",
-  ],
-  "r1-camp-chair-moon": [
-    "/images/products/camp-chair.webp",
-    "/images/banners/banner-snapp.webp",
-  ],
-  "r1-sleeping-bag-down-15": [
-    "/images/products/sleeping-bag.webp",
-    "/images/banners/banner-snapp.webp",
-  ],
-  "r1-jerry-can-fuel-20l": [
-    "/images/products/jerry-can.webp",
-    "/images/banners/banner-recovery.webp",
-  ],
-}
-
 export default function ProductDetailPage() {
   const params = useParams()
   const router = useRouter()
   const productId = params?.id as string
   const { addItem, items } = useCart()
-  const { products } = usePccCatalog()
+  const { products, isLoading } = usePccCatalog()
 
-  const product =
-    products.find(
-      (p) =>
-        p.id === productId ||
-        p.pccId === productId ||
-        (productId?.length >= 6 && p.pccId?.startsWith(productId)) ||
-        p.slug === productId
-    ) || products[0]
+  const product = products.find(
+    (p) =>
+      p.id === productId ||
+      p.pccId === productId ||
+      (productId?.length >= 6 && p.pccId?.startsWith(productId)) ||
+      p.slug === productId
+  ) || null
 
   const baseGalleryImages =
-    product.gallery && product.gallery.length > 0
+    product && product.gallery && product.gallery.length > 0
       ? product.gallery
-      : PRODUCT_GALLERY[product.id] || [product.image]
-  const variantImages = (product.variants || [])
+      : product?.image
+        ? [product.image]
+        : []
+  const variantImages = (product?.variants || [])
     .map((v) => v.image)
     .filter((img): img is string => Boolean(img))
   const galleryImages = Array.from(new Set([...baseGalleryImages, ...variantImages]))
@@ -99,12 +65,10 @@ export default function ProductDetailPage() {
   const isDraggingRef = useRef(false)
   const dragStartRef = useRef({ x: 0, y: 0 })
 
-  const [selectedVariant, setSelectedVariant] = useState<ProductVariant | null>(
-    product.variants ? product.variants[0] : null
-  )
+  const [selectedVariant, setSelectedVariant] = useState<ProductVariant | null>(null)
 
   useEffect(() => {
-    if (!product.variants || product.variants.length === 0) {
+    if (!product?.variants || product.variants.length === 0) {
       setSelectedVariant(null)
       return
     }
@@ -112,19 +76,21 @@ export default function ProductDetailPage() {
       if (prev && product.variants?.some((v) => v.id === prev.id)) return prev
       return product.variants?.[0] || null
     })
-  }, [product.variants])
+  }, [product?.variants])
   const [quantity, setQuantity] = useState<number>(1)
   const [isAdded, setIsAdded] = useState<boolean>(false)
   const [copiedShare, setCopiedShare] = useState<boolean>(false)
 
   const cartCount = items.length
 
-  const finalUnitPrice =
-    (product.discountPercent
-      ? product.basePrice * (1 - product.discountPercent / 100)
-      : product.basePrice) + (selectedVariant ? selectedVariant.priceAddon : 0)
+  const finalUnitPrice = product
+    ? (product.discountPercent
+        ? product.basePrice * (1 - product.discountPercent / 100)
+        : product.basePrice) + (selectedVariant ? selectedVariant.priceAddon : 0)
+    : 0
 
   const handleAddToCart = () => {
+    if (!product) return
     addItem(
       product,
       quantity,
@@ -141,6 +107,7 @@ export default function ProductDetailPage() {
   }
 
   const handleShare = () => {
+    if (!product) return
     const shortCode = product.pccId ? product.pccId.slice(0, 8) : product.id
     const shareUrl = `${window.location.origin}/p/${encodeURIComponent(shortCode)}`
     if (typeof navigator !== "undefined" && navigator.share) {
@@ -225,6 +192,29 @@ export default function ProductDetailPage() {
   const resetZoom = () => {
     setZoomScale(1)
     setPanPosition({ x: 0, y: 0 })
+  }
+
+  if (isLoading) {
+    return <ProductDetailSkeleton />
+  }
+
+  if (!product) {
+    return (
+      <div className="space-y-4 py-12 text-center">
+        <div className="rounded-2xl border border-slate-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 p-8 space-y-3 shadow-2xs">
+          <h1 className="text-sm font-black text-slate-900 dark:text-zinc-100">محصول مورد نظر یافت نشد</h1>
+          <p className="text-xs text-slate-500 dark:text-zinc-400">
+            ممکن است این کالا حذف شده یا نشانی آن تغییر کرده باشد.
+          </p>
+          <Link
+            href="/products"
+            className="inline-flex items-center justify-center h-10 px-5 rounded-xl bg-red-600 hover:bg-red-700 text-white text-xs font-bold"
+          >
+            بازگشت به فروشگاه
+          </Link>
+        </div>
+      </div>
+    )
   }
 
   return (
@@ -326,8 +316,12 @@ export default function ProductDetailPage() {
       {/* Product Title & Category */}
       <div className="space-y-1.5 pt-1">
         <div className="flex items-center gap-2">
-          <span className="text-[10.5px] font-bold text-emerald-600 dark:text-emerald-400 bg-emerald-500/10 border border-emerald-500/20 px-2 py-0.5 rounded-md">
-            آروان آفرود • موجود در انبار
+          <span className={`text-[10.5px] font-bold px-2 py-0.5 rounded-md border ${
+            product.inStock
+              ? "text-emerald-600 dark:text-emerald-400 bg-emerald-500/10 border-emerald-500/20"
+              : "text-amber-700 dark:text-amber-400 bg-amber-500/10 border-amber-500/20"
+          }`}>
+            {product.inStock ? "آروان آفرود • موجود در انبار" : "ناموجود"}
           </span>
           <span className="text-[10.5px] font-bold text-slate-500 dark:text-zinc-400 bg-slate-100 dark:bg-zinc-800 px-2 py-0.5 rounded-md">
             {product.categoryLabel}
@@ -338,19 +332,23 @@ export default function ProductDetailPage() {
           {product.title}
         </h1>
 
-        <p className="text-xs text-slate-500 dark:text-zinc-400 leading-relaxed font-normal">
-          {product.subtitle}
-        </p>
+        {product.subtitle && (
+          <p className="text-xs text-slate-500 dark:text-zinc-400 leading-relaxed font-normal">
+            {product.subtitle}
+          </p>
+        )}
 
         {/* Rating Row */}
-        <div className="flex items-center gap-1.5 pt-0.5 text-xs text-slate-500 dark:text-zinc-400">
-          <div className="flex items-center gap-1 text-amber-500 font-bold">
-            <Star className="w-3.5 h-3.5 fill-amber-500 text-amber-500" />
-            <span>{product.rating}</span>
+        {product.reviewsCount > 0 && (
+          <div className="flex items-center gap-1.5 pt-0.5 text-xs text-slate-500 dark:text-zinc-400">
+            <div className="flex items-center gap-1 text-amber-500 font-bold">
+              <Star className="w-3.5 h-3.5 fill-amber-500 text-amber-500" />
+              <span>{product.rating.toFixed(1)}</span>
+            </div>
+            <span>•</span>
+            <span className="text-[11px]">بر اساس {product.reviewsCount} دیدگاه خریداران</span>
           </div>
-          <span>•</span>
-          <span className="text-[11px]">بر اساس {product.reviewsCount} دیدگاه خریداران</span>
-        </div>
+        )}
       </div>
 
       {/* Price Box & Direct In-Page Add to Cart (Sodaneh Style) */}
@@ -454,47 +452,57 @@ export default function ProductDetailPage() {
       )}
 
       {/* Key Features Bullet List */}
-      <div className="rounded-2xl border border-slate-200/90 dark:border-zinc-800 bg-white dark:bg-zinc-900/90 p-3.5 space-y-2.5 shadow-2xs">
-        <h3 className="text-xs font-bold text-slate-900 dark:text-zinc-100 flex items-center gap-1.5">
-          <Sparkles className="w-4 h-4 text-red-600" />
-          <span>ویژگی‌های برجسته محصول:</span>
-        </h3>
-        <ul className="space-y-1.5">
-          {product.features.map((f, i) => (
-            <li key={i} className="text-xs text-slate-600 dark:text-zinc-300 flex items-start gap-2 leading-relaxed">
-              <span className="w-1.5 h-1.5 rounded-full bg-red-600 shrink-0 mt-1.5" />
-              <span>{f}</span>
-            </li>
-          ))}
-        </ul>
-      </div>
+      {product.features.length > 0 && (
+        <div className="rounded-2xl border border-slate-200/90 dark:border-zinc-800 bg-white dark:bg-zinc-900/90 p-3.5 space-y-2.5 shadow-2xs">
+          <h3 className="text-xs font-bold text-slate-900 dark:text-zinc-100 flex items-center gap-1.5">
+            <Sparkles className="w-4 h-4 text-red-600" />
+            <span>ویژگی‌های برجسته محصول:</span>
+          </h3>
+          <ul className="space-y-1.5">
+            {product.features.map((f, i) => (
+              <li key={i} className="text-xs text-slate-600 dark:text-zinc-300 flex items-start gap-2 leading-relaxed">
+                <span className="w-1.5 h-1.5 rounded-full bg-red-600 shrink-0 mt-1.5" />
+                <span>{f}</span>
+              </li>
+            ))}
+          </ul>
+        </div>
+      )}
 
       {/* Technical Specifications */}
-      <div className="rounded-2xl border border-slate-200/90 dark:border-zinc-800 bg-white dark:bg-zinc-900/90 p-3.5 space-y-2 shadow-2xs">
-        <h3 className="text-xs font-bold text-slate-900 dark:text-zinc-100">مشخصات فنی و ابعاد</h3>
-        <table className="w-full text-xs divide-y divide-slate-100 dark:divide-zinc-800">
-          <tbody>
-            <tr className="py-1.5 flex items-start justify-between gap-4 text-slate-600 dark:text-zinc-300">
-              <td className="text-slate-400 dark:text-zinc-500 shrink-0 whitespace-nowrap">وزن مرسوله</td>
-              <td className="font-bold text-slate-800 dark:text-zinc-200 text-left leading-relaxed">{product.weightKg} کیلوگرم</td>
-            </tr>
-            <tr className="py-1.5 flex items-start justify-between gap-4 text-slate-600 dark:text-zinc-300">
-              <td className="text-slate-400 dark:text-zinc-500 shrink-0 whitespace-nowrap">ابعاد استاندارد</td>
-              <td className="font-bold text-slate-800 dark:text-zinc-200 text-left leading-relaxed">{product.dimensions}</td>
-            </tr>
-            <tr className="py-1.5 flex items-start justify-between gap-4 text-slate-600 dark:text-zinc-300">
-              <td className="text-slate-400 dark:text-zinc-500 shrink-0 whitespace-nowrap">جنس و آلیاژ</td>
-              <td className="font-bold text-slate-800 dark:text-zinc-200 text-left leading-relaxed">{product.material}</td>
-            </tr>
-            {Object.entries(product.specs).map(([key, val]) => (
-              <tr key={key} className="py-1.5 flex items-start justify-between gap-4 text-slate-600 dark:text-zinc-300">
-                <td className="text-slate-400 dark:text-zinc-500 shrink-0 whitespace-nowrap">{key}</td>
-                <td className="font-bold text-slate-800 dark:text-zinc-200 text-left leading-relaxed">{val}</td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
-      </div>
+      {(product.weightKg > 0 || product.dimensions || product.material || Object.keys(product.specs).length > 0) && (
+        <div className="rounded-2xl border border-slate-200/90 dark:border-zinc-800 bg-white dark:bg-zinc-900/90 p-3.5 space-y-2 shadow-2xs">
+          <h3 className="text-xs font-bold text-slate-900 dark:text-zinc-100">مشخصات فنی و ابعاد</h3>
+          <table className="w-full text-xs divide-y divide-slate-100 dark:divide-zinc-800">
+            <tbody>
+              {product.weightKg > 0 && (
+                <tr className="py-1.5 flex items-start justify-between gap-4 text-slate-600 dark:text-zinc-300">
+                  <td className="text-slate-400 dark:text-zinc-500 shrink-0 whitespace-nowrap">وزن مرسوله</td>
+                  <td className="font-bold text-slate-800 dark:text-zinc-200 text-left leading-relaxed">{product.weightKg} کیلوگرم</td>
+                </tr>
+              )}
+              {product.dimensions && (
+                <tr className="py-1.5 flex items-start justify-between gap-4 text-slate-600 dark:text-zinc-300">
+                  <td className="text-slate-400 dark:text-zinc-500 shrink-0 whitespace-nowrap">ابعاد استاندارد</td>
+                  <td className="font-bold text-slate-800 dark:text-zinc-200 text-left leading-relaxed">{product.dimensions}</td>
+                </tr>
+              )}
+              {product.material && (
+                <tr className="py-1.5 flex items-start justify-between gap-4 text-slate-600 dark:text-zinc-300">
+                  <td className="text-slate-400 dark:text-zinc-500 shrink-0 whitespace-nowrap">جنس و آلیاژ</td>
+                  <td className="font-bold text-slate-800 dark:text-zinc-200 text-left leading-relaxed">{product.material}</td>
+                </tr>
+              )}
+              {Object.entries(product.specs).map(([key, val]) => (
+                <tr key={key} className="py-1.5 flex items-start justify-between gap-4 text-slate-600 dark:text-zinc-300">
+                  <td className="text-slate-400 dark:text-zinc-500 shrink-0 whitespace-nowrap">{key}</td>
+                  <td className="font-bold text-slate-800 dark:text-zinc-200 text-left leading-relaxed">{val}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      )}
 
       {/* Full Description ("درباره محصول") */}
       <div className="rounded-2xl border border-slate-200/90 dark:border-zinc-800 bg-white dark:bg-zinc-900/90 p-3.5 space-y-2 shadow-2xs">

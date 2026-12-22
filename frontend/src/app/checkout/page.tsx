@@ -130,8 +130,12 @@ export default function CheckoutPage() {
 
   const activeAddressText =
     selectedAddress?.address ||
-    "تهران، نیاوران، بلوار باهنر، پلاک ۲۸، واحد ۴ (آدرس نمونه)"
-  const activeAddressTitle = selectedAddress?.title || "آدرس تحویل منتخب"
+    (paymentMethod === "instore"
+      ? instoreInfo.pickupAddress || "تحویل حضوری در فروشگاه آروان آفرود"
+      : "هنوز آدرسی انتخاب نشده است")
+  const activeAddressTitle =
+    selectedAddress?.title ||
+    (paymentMethod === "instore" ? "تحویل حضوری" : "نشانی تحویل")
 
   const payableAmount = finalPayable > 0 ? finalPayable : subtotal
 
