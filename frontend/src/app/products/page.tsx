@@ -1,7 +1,8 @@
 "use client"
 
-import React, { useEffect, useState } from "react"
+import React, { Suspense, useEffect, useState } from "react"
 import Link from "next/link"
+import { useSearchParams } from "next/navigation"
 import { useInfinitePccProducts } from "@/lib/pcc-catalog"
 import { ProductListCard } from "@/components/shared/ProductListCard"
 import { InfiniteScrollSentinel } from "@/components/shared/InfiniteScrollSentinel"
@@ -34,17 +35,33 @@ const ICON_BY_SLUG: Record<string, React.ComponentType<{ className?: string }>> 
   storage: Wrench,
 }
 
-export default function ProductsPage() {
+function ProductsPageContent() {
+  const searchParams = useSearchParams()
+  const initialCategory = searchParams.get("category")
+  const initialSubcategory = searchParams.get("sub")
   const { items } = useCart()
   const cartCount = items.length
 
-  const [selectedCategory, setSelectedCategory] = useState<string | null>(null)
-  const [selectedSubcategory, setSelectedSubcategory] = useState<string | null>(null)
+  const [selectedCategory, setSelectedCategory] = useState<string | null>(
+    initialCategory && initialCategory !== "all" ? initialCategory : null
+  )
+  const [selectedSubcategory, setSelectedSubcategory] = useState<string | null>(
+    initialSubcategory || null
+  )
   const [searchQuery, setSearchQuery] = useState("")
   const [debouncedSearch, setDebouncedSearch] = useState("")
   const [isFilterModalOpen, setIsFilterModalOpen] = useState(false)
   const [filters, setFilters] = useState<FilterCriteria>(INITIAL_FILTERS)
   const [sortBy, setSortBy] = useState<"default" | "price-asc" | "price-desc">("default")
+
+  useEffect(() => {
+    const paramCat = searchParams.get("category")
+    const paramSub = searchParams.get("sub")
+    if (paramCat !== null) {
+      setSelectedCategory(paramCat && paramCat !== "all" ? paramCat : null)
+      setSelectedSubcategory(paramSub || null)
+    }
+  }, [searchParams])
 
   useEffect(() => {
     const timer = setTimeout(() => setDebouncedSearch(searchQuery.trim()), 250)
@@ -408,5 +425,13 @@ export default function ProductsPage() {
         categories={categories}
       />
     </div>
+  )
+}
+
+export default function ProductsPage() {
+  return (
+    <Suspense fallback={<div className="py-12 text-center text-xs text-slate-400">در حال بارگذاری...</div>}>
+      <ProductsPageContent />
+    </Suspense>
   )
 }
