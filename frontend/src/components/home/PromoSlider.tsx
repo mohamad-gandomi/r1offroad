@@ -21,8 +21,10 @@ interface PccBannerItem {
   displayTitle?: string | null
   subtitle?: string | null
   imageUrl: string
+  mobileImageUrl?: string | null
   altText?: string | null
   linkUrl?: string | null
+  buttonUrl?: string | null
 }
 
 const DEFAULT_SLIDES: BannerSlide[] = [
@@ -77,9 +79,10 @@ export function PromoSlider() {
           badge: item.eyebrow || "",
           title: item.displayTitle || item.altText || "",
           subtitle: item.subtitle || "",
-          image: item.imageUrl,
-          href: item.linkUrl || "/products",
-        }))
+          image: item.imageUrl || item.mobileImageUrl || "",
+          href: item.linkUrl || item.buttonUrl || "/products",
+        })).filter((item) => Boolean(item.image))
+        if (mapped.length === 0) return
         setSlides(mapped)
         setCurrent((c) => (c >= mapped.length ? 0 : c))
       })
@@ -140,7 +143,7 @@ export function PromoSlider() {
         className="flex transition-transform duration-500 ease-out"
         style={{ transform: `translateX(${current * 100}%)` }}
       >
-        {slides.map((slide) => (
+        {slides.map((slide, idx) => (
           <Link
             key={slide.id}
             href={slide.href}
@@ -150,24 +153,30 @@ export function PromoSlider() {
             <div className="absolute inset-0 z-0">
               <Image
                 src={slide.image}
-                alt={slide.title}
+                alt={slide.title || "بنر آروان آفرود"}
                 fill
-                priority={slide.id === 1}
+                priority={idx === 0}
                 className="object-cover opacity-85 group-hover:opacity-95 group-hover:scale-105 transition-all duration-700"
               />
               <div className="absolute inset-0 bg-gradient-to-r from-transparent via-black/40 to-black/90 pointer-events-none"></div>
             </div>
 
             <div className="relative z-10 max-w-[80%] space-y-2">
-              <span className="inline-block bg-red-600 text-white text-[10.5px] font-black px-2.5 py-0.5 rounded-md tracking-tight shadow-md border border-red-500/40">
-                {slide.badge}
-              </span>
-              <h3 className="text-base sm:text-lg font-black leading-snug tracking-tight text-white drop-shadow-md group-hover:text-red-400 transition-colors">
-                {slide.title}
-              </h3>
-              <p className="text-[11.5px] text-zinc-200 line-clamp-1 font-medium drop-shadow-sm">
-                {slide.subtitle}
-              </p>
+              {slide.badge && (
+                <span className="inline-block bg-red-600 text-white text-[10.5px] font-black px-2.5 py-0.5 rounded-md tracking-tight shadow-md border border-red-500/40">
+                  {slide.badge}
+                </span>
+              )}
+              {slide.title && (
+                <h3 className="text-base sm:text-lg font-black leading-snug tracking-tight text-white drop-shadow-md group-hover:text-red-400 transition-colors">
+                  {slide.title}
+                </h3>
+              )}
+              {slide.subtitle && (
+                <p className="text-[11.5px] text-zinc-200 line-clamp-1 font-medium drop-shadow-sm">
+                  {slide.subtitle}
+                </p>
+              )}
             </div>
 
             <div className="absolute bottom-3 left-3 z-10">

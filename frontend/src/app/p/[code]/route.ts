@@ -34,29 +34,37 @@ export async function GET(
 
   for (const apiUrl of API_URLS) {
     try {
-      const res = await fetch(`${apiUrl}/products?limit=500`, {
-        cache: "no-store",
-        signal: AbortSignal.timeout(5000),
-      })
-      if (!res.ok) continue
-      const json = await res.json().catch(() => null)
-      const raw = json?.data
-      const list: RawProduct[] = Array.isArray(raw) ? raw : raw?.items || []
-      const match = list.find((item) => {
-        const specs = Array.isArray(item.specifications) ? item.specifications : []
-        const frontId = specs.find((s) => s.label === "frontId")?.value
-        return (
-          item.id === code ||
-          (code.length >= 6 && item.id.startsWith(code)) ||
-          item.sku === code ||
-          item.slug === code ||
-          frontId === code
-        )
-      })
-      if (match) {
-        const specs = Array.isArray(match.specifications) ? match.specifications : []
-        const target = specs.find((s) => s.label === "frontId")?.value || match.slug || match.id
-        return NextResponse.redirect(`${SITE_URL}/products/${encodeURIComponent(target)}`, 307)
+      let page = 1
+      let totalPages = 1
+      while (page <= totalPages && page <= 50) {
+        const res = await fetch(`${apiUrl}/products?page=${page}&limit=100`, {
+          cache: "no-store",
+          signal: AbortSignal.timeout(5000),
+        })
+        if (!res.ok) break
+        const json = await res.json().catch(() => null)
+        const raw = json?.data
+        const list: RawProduct[] = Array.isArray(raw) ? raw : raw?.items || []
+        if (list.length === 0) break
+        const match = list.find((item) => {
+          const specs = Array.isArray(item.specifications) ? item.specifications : []
+          const frontId = specs.find((s) => s.label === "frontId")?.value
+          return (
+            item.id === code ||
+            (code.length >= 6 && item.id.startsWith(code)) ||
+            item.sku === code ||
+            item.slug === code ||
+            frontId === code
+          )
+        })
+        if (match) {
+          const specs = Array.isArray(match.specifications) ? match.specifications : []
+          const target = specs.find((s) => s.label === "frontId")?.value || match.slug || match.id
+          return NextResponse.redirect(`${SITE_URL}/products/${encodeURIComponent(target)}`, 307)
+        }
+        const nextTotalPages = Number(json?.meta?.totalPages)
+        totalPages = Number.isFinite(nextTotalPages) && nextTotalPages > 0 ? nextTotalPages : page
+        page += 1
       }
     } catch {
       // Try next API origin

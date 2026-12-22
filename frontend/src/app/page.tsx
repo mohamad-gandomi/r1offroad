@@ -1,24 +1,55 @@
 "use client"
 
-import React, { useState } from "react"
+import React, { useEffect, useState } from "react"
 import Link from "next/link"
 import { HomeHeader } from "@/components/home/HomeHeader"
 import { PromoSlider } from "@/components/home/PromoSlider"
 import { CategoryGrid } from "@/components/home/CategoryGrid"
 import { ProductListCard } from "@/components/shared/ProductListCard"
+import { InfiniteScrollSentinel } from "@/components/shared/InfiniteScrollSentinel"
 import { FilterModal, FilterCriteria, INITIAL_FILTERS } from "@/components/shared/FilterModal"
-import { PRODUCTS, Product } from "@/data/products"
-import { usePccCatalog } from "@/lib/pcc-catalog"
-import { SlidersHorizontal, ArrowUpDown, X, PackageX, Sparkles, Compass } from "lucide-react"
+import { useInfinitePccProducts } from "@/lib/pcc-catalog"
+import { toPersianDigits } from "@/lib/utils"
+import { SlidersHorizontal, ArrowUpDown, X, PackageX, Sparkles } from "lucide-react"
 
 export default function HomePage() {
-  const { products, categories } = usePccCatalog()
   const [selectedCategory, setSelectedCategory] = useState<string | null>(null)
   const [selectedSubcategory, setSelectedSubcategory] = useState<string | null>(null)
   const [searchQuery, setSearchQuery] = useState("")
+  const [debouncedSearch, setDebouncedSearch] = useState("")
   const [isFilterModalOpen, setIsFilterModalOpen] = useState(false)
   const [filters, setFilters] = useState<FilterCriteria>(INITIAL_FILTERS)
   const [sortBy, setSortBy] = useState<"default" | "price-asc" | "price-desc">("default")
+
+  useEffect(() => {
+    const timer = setTimeout(() => setDebouncedSearch(searchQuery.trim()), 250)
+    return () => clearTimeout(timer)
+  }, [searchQuery])
+
+  const hasClientOnlyFilters =
+    filters.categories.length > 0 ||
+    filters.brands.length > 0 ||
+    filters.onlyInStock ||
+    filters.onlyDiscounted
+
+  const {
+    products,
+    categories,
+    total,
+    hasMore,
+    isLoading,
+    isLoadingMore,
+    isSynced,
+    loadMore,
+  } = useInfinitePccProducts({
+    pageSize: 12,
+    categorySlug: selectedSubcategory || selectedCategory || undefined,
+    search: debouncedSearch || undefined,
+    minPrice: filters.minPrice,
+    maxPrice: filters.maxPrice,
+    sortBy,
+    loadAll: hasClientOnlyFilters,
+  })
 
   const handleSelectCategory = (catSlug: string | null) => {
     setSelectedCategory(catSlug)
@@ -54,33 +85,43 @@ export default function HomePage() {
     isDraggingRef.current = false
   }
 
-  const filteredProducts = products.filter((p) => {
-    if (selectedCategory && p.category !== selectedCategory) return false
-    if (selectedSubcategory && p.subcategorySlug !== selectedSubcategory) return false
-    if (filters.categories.length > 0 && !filters.categories.includes(p.category) && !(p.subcategorySlug && filters.categories.includes(p.subcategorySlug))) return false
-    if (filters.brands && filters.brands.length > 0 && !filters.brands.includes(p.brand)) return false
-    if (filters.minPrice !== null && p.basePrice < filters.minPrice) return false
-    if (filters.maxPrice !== null && p.basePrice > filters.maxPrice) return false
-    if (filters.onlyInStock && !p.inStock) return false
-    if (filters.onlyDiscounted && (!p.discountPercent || p.discountPercent <= 0)) return false
+  const filteredProducts = isSynced
+    ? products.filter((p) => {
+        if (filters.categories.length > 0 && !filters.categories.includes(p.category) && !(p.subcategorySlug && filters.categories.includes(p.subcategorySlug))) return false
+        if (filters.brands && filters.brands.length > 0 && !filters.brands.includes(p.brand)) return false
+        if (filters.onlyInStock && !p.inStock) return false
+        if (filters.onlyDiscounted && (!p.discountPercent || p.discountPercent <= 0)) return false
+        return true
+      })
+    : products.filter((p) => {
+        if (selectedCategory && p.category !== selectedCategory) return false
+        if (selectedSubcategory && p.subcategorySlug !== selectedSubcategory) return false
+        if (filters.categories.length > 0 && !filters.categories.includes(p.category) && !(p.subcategorySlug && filters.categories.includes(p.subcategorySlug))) return false
+        if (filters.brands && filters.brands.length > 0 && !filters.brands.includes(p.brand)) return false
+        if (filters.minPrice !== null && p.basePrice < filters.minPrice) return false
+        if (filters.maxPrice !== null && p.basePrice > filters.maxPrice) return false
+        if (filters.onlyInStock && !p.inStock) return false
+        if (filters.onlyDiscounted && (!p.discountPercent || p.discountPercent <= 0)) return false
 
-    if (searchQuery.trim() !== "") {
-      const q = searchQuery.trim().toLowerCase()
-      const match =
-        p.title.toLowerCase().includes(q) ||
-        p.subtitle.toLowerCase().includes(q) ||
-        p.categoryLabel.toLowerCase().includes(q) ||
-        p.brand.toLowerCase().includes(q) ||
-        p.description.toLowerCase().includes(q)
-      if (!match) return false
-    }
+        if (searchQuery.trim() !== "") {
+          const q = searchQuery.trim().toLowerCase()
+          const match =
+            p.title.toLowerCase().includes(q) ||
+            p.subtitle.toLowerCase().includes(q) ||
+            p.categoryLabel.toLowerCase().includes(q) ||
+            p.brand.toLowerCase().includes(q) ||
+            p.description.toLowerCase().includes(q)
+          if (!match) return false
+        }
 
-    return true
-  }).sort((a, b) => {
-    if (sortBy === "price-asc") return a.basePrice - b.basePrice
-    if (sortBy === "price-desc") return b.basePrice - a.basePrice
-    return 0
-  })
+        return true
+      }).sort((a, b) => {
+        if (sortBy === "price-asc") return a.basePrice - b.basePrice
+        if (sortBy === "price-desc") return b.basePrice - a.basePrice
+        return 0
+      })
+
+  const displayTotal = isSynced && !hasClientOnlyFilters ? total : filteredProducts.length
 
   const hasActiveFilters =
     filters.categories.length > 0 ||
@@ -126,7 +167,7 @@ export default function HomePage() {
               <span>پیشنهادهای ویژه</span>
             </h3>
             <span className="text-[10px] text-zinc-500 dark:text-zinc-400 font-bold bg-slate-100 dark:bg-zinc-800 px-2 py-0.5 rounded-full">
-              {filteredProducts.length} کالا
+              {toPersianDigits(displayTotal)} کالا
             </span>
           </div>
           <Link href="/products" className="text-[11px] font-bold text-red-600 dark:text-red-400 hover:underline">
@@ -287,11 +328,21 @@ export default function HomePage() {
             </button>
           </div>
         ) : (
-          <div className="space-y-3.5 mt-2">
-            {filteredProducts.map((p) => (
-              <ProductListCard key={p.id} product={p} />
-            ))}
-          </div>
+          <>
+            <div className="space-y-3.5 mt-2">
+              {filteredProducts.map((p) => (
+                <ProductListCard key={p.pccId || p.id} product={p} />
+              ))}
+            </div>
+            <InfiniteScrollSentinel
+              hasMore={hasMore}
+              isLoading={isLoading}
+              isLoadingMore={isLoadingMore}
+              loadedCount={filteredProducts.length}
+              total={displayTotal}
+              onLoadMore={loadMore}
+            />
+          </>
         )}
       </section>
 

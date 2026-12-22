@@ -1,6 +1,17 @@
 export const PCC_API = process.env.NEXT_PUBLIC_PCC_API_URL || "http://localhost:4000/api/v1"
 
-export async function pccRequest<T>(path: string, init: RequestInit = {}, token?: string): Promise<T> {
+export interface PccPageMeta {
+  total: number
+  page: number
+  limit: number
+  totalPages: number
+}
+
+export async function pccRequestWithMeta<T>(
+  path: string,
+  init: RequestInit = {},
+  token?: string
+): Promise<{ data: T; meta?: PccPageMeta }> {
   const response = await fetch(`${PCC_API}${path}`, {
     ...init,
     cache: init.cache ?? "no-store",
@@ -15,7 +26,15 @@ export async function pccRequest<T>(path: string, init: RequestInit = {}, token?
     const detail = json?.message || json?.error?.message || `PCC HTTP ${response.status}`
     throw new Error(Array.isArray(detail) ? detail.join("، ") : String(detail))
   }
-  return json.data as T
+  return {
+    data: json.data as T,
+    meta: json.meta as PccPageMeta | undefined,
+  }
+}
+
+export async function pccRequest<T>(path: string, init: RequestInit = {}, token?: string): Promise<T> {
+  const result = await pccRequestWithMeta<T>(path, init, token)
+  return result.data
 }
 
 export const latinDigits = (value: string) =>

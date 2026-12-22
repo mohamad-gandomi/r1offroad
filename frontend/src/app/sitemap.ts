@@ -23,14 +23,18 @@ async function getProductEntries(): Promise<MetadataRoute.Sitemap> {
   const entries: MetadataRoute.Sitemap = []
 
   try {
-    const res = await fetch(`${API_URL}/products?limit=200`, {
-      cache: "no-store",
-      signal: AbortSignal.timeout(5000),
-    })
-    if (res.ok) {
+    let page = 1
+    let totalPages = 1
+    while (page <= totalPages && page <= 50) {
+      const res = await fetch(`${API_URL}/products?page=${page}&limit=100`, {
+        cache: "no-store",
+        signal: AbortSignal.timeout(5000),
+      })
+      if (!res.ok) break
       const json = await res.json().catch(() => null)
       const raw = json?.data
       const list: RawSitemapProduct[] = Array.isArray(raw) ? raw : raw?.items || []
+      if (list.length === 0) break
       for (const item of list) {
         const specs = Array.isArray(item.specifications) ? item.specifications : []
         const frontId = specs.find((s) => s.label === "frontId")?.value || item.slug || item.id
@@ -43,6 +47,9 @@ async function getProductEntries(): Promise<MetadataRoute.Sitemap> {
           priority: 0.8,
         })
       }
+      const nextTotalPages = Number(json?.meta?.totalPages)
+      totalPages = Number.isFinite(nextTotalPages) && nextTotalPages > 0 ? nextTotalPages : page
+      page += 1
     }
   } catch {
     // Fall back to static product list below if API is unavailable

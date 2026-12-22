@@ -1,8 +1,8 @@
 "use client"
 
-import { useEffect, useState } from "react"
+import { useCallback, useEffect, useRef, useState } from "react"
 import { PRODUCTS, Product } from "@/data/products"
-import { pccRequest } from "@/lib/pcc"
+import { PccPageMeta, pccRequest, pccRequestWithMeta } from "@/lib/pcc"
 
 interface PccSpec {
   label: string
@@ -292,20 +292,129 @@ export function mapPccProduct(
   }
 }
 
-export async function fetchPccProducts(): Promise<CatalogProduct[]> {
-  const [catData, prodData] = await Promise.all([
-    pccRequest<PccCategoryRaw[]>("/categories").catch(() => [] as PccCategoryRaw[]),
-    pccRequest<PccProductRaw[] | { items?: PccProductRaw[] }>("/products?limit=50"),
-  ])
-  const tree = buildCategoryTree(Array.isArray(catData) ? catData : [])
+export type CatalogSortBy = "default" | "price-asc" | "price-desc"
+
+export interface FetchPccProductsOptions {
+  page?: number
+  limit?: number
+  categorySlug?: string
+  search?: string
+  minPrice?: number | null
+  maxPrice?: number | null
+  sortBy?: CatalogSortBy
+  signal?: AbortSignal
+}
+
+function buildSubToParentMap(tree: PccCategoryNode[]): Map<string, { slug: string; name: string }> {
   const subToParent = new Map<string, { slug: string; name: string }>()
   for (const root of tree) {
     for (const child of root.children) {
       subToParent.set(child.slug, { slug: root.slug, name: root.name })
     }
   }
-  const list = Array.isArray(prodData) ? prodData : prodData?.items || []
-  return list.map((item) => mapPccProduct(item, subToParent))
+  return subToParent
+}
+
+function buildProductsQueryString(options: FetchPccProductsOptions): string {
+  const params = new URLSearchParams()
+  const page = options.page && options.page > 0 ? Math.floor(options.page) : 1
+  const limit = options.limit && options.limit > 0 ? Math.min(100, Math.floor(options.limit)) : 12
+  params.set("page", String(page))
+  params.set("limit", String(limit))
+  if (options.categorySlug && options.categorySlug !== "all") {
+    params.set("categorySlug", options.categorySlug)
+  }
+  if (options.search && options.search.trim() !== "") {
+    params.set("search", options.search.trim())
+  }
+  if (options.minPrice !== null && options.minPrice !== undefined && Number.isFinite(options.minPrice)) {
+    params.set("minPrice", String(Math.max(0, options.minPrice)))
+  }
+  if (options.maxPrice !== null && options.maxPrice !== undefined && Number.isFinite(options.maxPrice)) {
+    params.set("maxPrice", String(Math.max(0, options.maxPrice)))
+  }
+  if (options.sortBy === "price-asc") {
+    params.set("sortBy", "price_asc")
+  } else if (options.sortBy === "price-desc") {
+    params.set("sortBy", "price_desc")
+  } else {
+    params.set("sortBy", "newest")
+  }
+  return params.toString()
+}
+
+function dedupeCatalogProducts(items: CatalogProduct[]): CatalogProduct[] {
+  const seen = new Set<string>()
+  const result: CatalogProduct[] = []
+  for (const item of items) {
+    const key = item.pccId || item.id
+    if (seen.has(key)) continue
+    seen.add(key)
+    result.push(item)
+  }
+  return result
+}
+
+async function fetchAllPccProductsRaw(
+  options: Omit<FetchPccProductsOptions, "page" | "limit"> = {}
+): Promise<{ items: PccProductRaw[]; meta: PccPageMeta }> {
+  const all: PccProductRaw[] = []
+  let page = 1
+  let totalPages = 1
+  let total = 0
+  while (page <= totalPages && page <= 50) {
+    const qs = buildProductsQueryString({ ...options, page, limit: 100 })
+    const res = await pccRequestWithMeta<PccProductRaw[] | { items?: PccProductRaw[] }>(
+      `/products?${qs}`,
+      options.signal ? { signal: options.signal } : undefined
+    )
+    const list = Array.isArray(res.data) ? res.data : res.data?.items || []
+    all.push(...list)
+    if (res.meta) {
+      total = res.meta.total
+      totalPages = Math.max(1, res.meta.totalPages || 1)
+    } else {
+      total = all.length
+      break
+    }
+    if (list.length === 0) break
+    page += 1
+  }
+  return {
+    items: all,
+    meta: { total: Math.max(total, all.length), page: 1, limit: 100, totalPages: 1 },
+  }
+}
+
+export async function fetchPccProductsPage(
+  options: FetchPccProductsOptions = {},
+  subToParent?: Map<string, { slug: string; name: string }>
+): Promise<{ products: CatalogProduct[]; meta: PccPageMeta }> {
+  const qs = buildProductsQueryString(options)
+  const res = await pccRequestWithMeta<PccProductRaw[] | { items?: PccProductRaw[] }>(
+    `/products?${qs}`,
+    options.signal ? { signal: options.signal } : undefined
+  )
+  const list = Array.isArray(res.data) ? res.data : res.data?.items || []
+  const mapped = list.map((item) => mapPccProduct(item, subToParent))
+  const page = res.meta?.page ?? options.page ?? 1
+  const limit = res.meta?.limit ?? options.limit ?? 12
+  const total = res.meta?.total ?? mapped.length
+  const totalPages = res.meta?.totalPages ?? Math.max(1, Math.ceil(total / limit))
+  return {
+    products: mapped,
+    meta: { total, page, limit, totalPages },
+  }
+}
+
+export async function fetchPccProducts(): Promise<CatalogProduct[]> {
+  const [catData, prodRes] = await Promise.all([
+    pccRequest<PccCategoryRaw[]>("/categories").catch(() => [] as PccCategoryRaw[]),
+    fetchAllPccProductsRaw(),
+  ])
+  const tree = buildCategoryTree(Array.isArray(catData) ? catData : [])
+  const subToParent = buildSubToParentMap(tree)
+  return dedupeCatalogProducts(prodRes.items.map((item) => mapPccProduct(item, subToParent)))
 }
 
 const INITIAL_LOCAL_PRODUCTS: CatalogProduct[] = PRODUCTS.map((p) => {
@@ -318,7 +427,7 @@ const INITIAL_LOCAL_PRODUCTS: CatalogProduct[] = PRODUCTS.map((p) => {
 })
 
 /**
- * Starts immediately with local products & categories (0ms render) and syncs live catalog + hierarchy from PCC.
+ * Starts immediately with local products & categories (0ms render) and syncs full live catalog + hierarchy from PCC.
  */
 export function usePccCatalog() {
   const [products, setProducts] = useState<CatalogProduct[]>(INITIAL_LOCAL_PRODUCTS)
@@ -329,25 +438,21 @@ export function usePccCatalog() {
     let active = true
     Promise.all([
       pccRequest<PccCategoryRaw[]>("/categories").catch(() => null),
-      pccRequest<PccProductRaw[] | { items?: PccProductRaw[] }>("/products?limit=50").catch(() => null),
+      fetchAllPccProductsRaw().catch(() => null),
     ])
-      .then(([catData, prodData]) => {
+      .then(([catData, prodRes]) => {
         if (!active) return
-        const subToParent = new Map<string, { slug: string; name: string }>()
+        let subToParent = new Map<string, { slug: string; name: string }>()
         if (Array.isArray(catData) && catData.length > 0) {
           const tree = buildCategoryTree(catData)
           if (tree.length > 0) {
             setCategories(tree)
-            for (const root of tree) {
-              for (const child of root.children) {
-                subToParent.set(child.slug, { slug: root.slug, name: root.name })
-              }
-            }
+            subToParent = buildSubToParentMap(tree)
           }
         }
-        const list = Array.isArray(prodData) ? prodData : prodData?.items || []
+        const list = prodRes?.items || []
         if (list.length > 0) {
-          setProducts(list.map((item) => mapPccProduct(item, subToParent)))
+          setProducts(dedupeCatalogProducts(list.map((item) => mapPccProduct(item, subToParent))))
           setIsSynced(true)
         }
       })
@@ -360,4 +465,177 @@ export function usePccCatalog() {
   }, [])
 
   return { products, categories, isSynced }
+}
+
+export interface UseInfinitePccProductsOptions {
+  pageSize?: number
+  categorySlug?: string
+  search?: string
+  minPrice?: number | null
+  maxPrice?: number | null
+  sortBy?: CatalogSortBy
+  loadAll?: boolean
+}
+
+/**
+ * Server-paginated catalog hook for automatic infinite scroll.
+ * Automatically fetches remaining pages when `loadAll` is true (e.g. client-only filters).
+ */
+export function useInfinitePccProducts({
+  pageSize = 12,
+  categorySlug,
+  search,
+  minPrice = null,
+  maxPrice = null,
+  sortBy = "default",
+  loadAll = false,
+}: UseInfinitePccProductsOptions = {}) {
+  const [products, setProducts] = useState<CatalogProduct[]>(INITIAL_LOCAL_PRODUCTS)
+  const [categories, setCategories] = useState<PccCategoryNode[]>(DEFAULT_PCC_CATEGORIES)
+  const [total, setTotal] = useState<number>(INITIAL_LOCAL_PRODUCTS.length)
+  const [page, setPage] = useState<number>(1)
+  const [totalPages, setTotalPages] = useState<number>(1)
+  const [isSynced, setIsSynced] = useState(false)
+  const [isLoading, setIsLoading] = useState(true)
+  const [isLoadingMore, setIsLoadingMore] = useState(false)
+
+  const subToParentRef = useRef<Map<string, { slug: string; name: string }>>(new Map())
+  const categoriesLoadedRef = useRef(false)
+  const reqIdRef = useRef(0)
+  const loadingMoreRef = useRef(false)
+
+  const hasMore = isSynced && !loadAll && page < totalPages
+
+  // Load categories once
+  useEffect(() => {
+    if (categoriesLoadedRef.current) return
+    let active = true
+    pccRequest<PccCategoryRaw[]>("/categories")
+      .then((catData) => {
+        if (!active || !Array.isArray(catData) || catData.length === 0) return
+        const tree = buildCategoryTree(catData)
+        if (tree.length > 0) {
+          categoriesLoadedRef.current = true
+          subToParentRef.current = buildSubToParentMap(tree)
+          setCategories(tree)
+        }
+      })
+      .catch(() => {
+        // Keep default categories silently
+      })
+    return () => {
+      active = false
+    }
+  }, [])
+
+  // Fetch page 1 (or all pages when client-only filters are active) whenever query changes
+  useEffect(() => {
+    const reqId = ++reqIdRef.current
+    const controller = new AbortController()
+    loadingMoreRef.current = false
+    setIsLoading(true)
+    setIsLoadingMore(false)
+
+    const run = async () => {
+      try {
+        if (loadAll) {
+          const allRes = await fetchAllPccProductsRaw({
+            categorySlug,
+            search,
+            minPrice,
+            maxPrice,
+            sortBy,
+            signal: controller.signal,
+          })
+          if (reqIdRef.current !== reqId) return
+          const mapped = dedupeCatalogProducts(
+            allRes.items.map((item) => mapPccProduct(item, subToParentRef.current))
+          )
+          setProducts(mapped)
+          setTotal(allRes.meta.total)
+          setPage(1)
+          setTotalPages(1)
+          setIsSynced(true)
+        } else {
+          const res = await fetchPccProductsPage(
+            {
+              page: 1,
+              limit: pageSize,
+              categorySlug,
+              search,
+              minPrice,
+              maxPrice,
+              sortBy,
+              signal: controller.signal,
+            },
+            subToParentRef.current
+          )
+          if (reqIdRef.current !== reqId) return
+          setProducts(dedupeCatalogProducts(res.products))
+          setTotal(res.meta.total)
+          setPage(res.meta.page)
+          setTotalPages(res.meta.totalPages)
+          setIsSynced(true)
+        }
+      } catch (err) {
+        if ((err as { name?: string })?.name === "AbortError") return
+        // Keep existing products on transient error
+      } finally {
+        if (reqIdRef.current === reqId) {
+          setIsLoading(false)
+        }
+      }
+    }
+
+    run()
+    return () => {
+      controller.abort()
+    }
+  }, [pageSize, categorySlug, search, minPrice, maxPrice, sortBy, loadAll])
+
+  const loadMore = useCallback(async () => {
+    if (!isSynced || loadAll || loadingMoreRef.current || page >= totalPages) return
+    const nextPage = page + 1
+    const reqId = reqIdRef.current
+    loadingMoreRef.current = true
+    setIsLoadingMore(true)
+
+    try {
+      const res = await fetchPccProductsPage(
+        {
+          page: nextPage,
+          limit: pageSize,
+          categorySlug,
+          search,
+          minPrice,
+          maxPrice,
+          sortBy,
+        },
+        subToParentRef.current
+      )
+      if (reqIdRef.current !== reqId) return
+      setProducts((prev) => dedupeCatalogProducts([...prev, ...res.products]))
+      setTotal(res.meta.total)
+      setPage(res.meta.page)
+      setTotalPages(res.meta.totalPages)
+    } catch {
+      // Allow retry on next scroll/click
+    } finally {
+      if (reqIdRef.current === reqId) {
+        loadingMoreRef.current = false
+        setIsLoadingMore(false)
+      }
+    }
+  }, [isSynced, loadAll, page, totalPages, pageSize, categorySlug, search, minPrice, maxPrice, sortBy])
+
+  return {
+    products,
+    categories,
+    total,
+    hasMore,
+    isLoading,
+    isLoadingMore,
+    isSynced,
+    loadMore,
+  }
 }
