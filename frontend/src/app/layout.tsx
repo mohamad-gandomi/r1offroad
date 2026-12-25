@@ -2,6 +2,7 @@ import type { Metadata, Viewport } from "next"
 import "./globals.css"
 import { AppShell } from "@/components/layout/AppShell"
 import { BottomNav } from "@/components/layout/BottomNav"
+import { MobileKeyboardHandler } from "@/components/layout/MobileKeyboardHandler"
 import { ToasterProvider } from "@/components/ui/ToasterProvider"
 import { CartProvider } from "@/context/CartContext"
 import { AuthProvider } from "@/context/AuthContext"
@@ -13,6 +14,7 @@ export const viewport: Viewport = {
   initialScale: 1,
   maximumScale: 5,
   themeColor: "#09090b",
+  interactiveWidget: "resizes-content",
 }
 
 export const metadata: Metadata = {
@@ -43,11 +45,12 @@ export default function RootLayout({
   return (
     
     <html lang="fa" dir="rtl" className="dark">
-      <body className="min-h-screen bg-[#f1f5f9] dark:bg-[#09090b] font-sans antialiased text-slate-800 dark:text-zinc-100 transition-colors duration-200">
+      <body className="min-h-dvh bg-[#f1f5f9] dark:bg-[#09090b] font-sans antialiased text-slate-800 dark:text-zinc-100 transition-colors duration-200">
         <ThemeProvider>
           <AuthProvider>
             <StoreSettingsProvider>
               <CartProvider>
+                <MobileKeyboardHandler />
                 <AppShell>
                   {children}
                 </AppShell>

@@ -88,7 +88,7 @@ export function FilterModal({
 
   return (
     <div className="fixed inset-0 z-[100] bg-black/85 backdrop-blur-sm flex items-end justify-center p-0 animate-in fade-in duration-200">
-      <div className="bg-[#121215] border-t border-zinc-800/90 w-full max-w-app rounded-t-[32px] max-h-[92vh] flex flex-col shadow-2xl overflow-hidden animate-in slide-in-from-bottom-8 duration-300 pb-2">
+      <div className="bg-[#121215] border-t border-zinc-800/90 w-full max-w-app rounded-t-[32px] max-h-[92dvh] flex flex-col shadow-2xl overflow-hidden animate-in slide-in-from-bottom-8 duration-300 pb-2">
         
         {/* Top Drag Handle */}
         <div className="pt-3 pb-1 flex justify-center shrink-0">

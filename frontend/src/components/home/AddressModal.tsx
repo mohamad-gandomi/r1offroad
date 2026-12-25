@@ -47,7 +47,7 @@ export function AddressModal({ isOpen, onClose }: AddressModalProps) {
       <div className="absolute inset-0" onClick={onClose} />
 
       {/* Bottom Sheet Modal Container (max-w-app 450px) */}
-      <div className="relative z-10 w-full max-w-app rounded-t-[32px] bg-[#121215] p-5 pb-8 shadow-2xl transition-transform animate-in slide-in-from-bottom duration-300 border-t border-zinc-800 text-zinc-100 max-h-[90vh] overflow-y-auto">
+      <div className="relative z-10 w-full max-w-app rounded-t-[32px] bg-[#121215] p-5 pb-8 shadow-2xl transition-transform animate-in slide-in-from-bottom duration-300 border-t border-zinc-800 text-zinc-100 max-h-[90dvh] overflow-y-auto">
         {/* Grab Handle */}
         <div className="mx-auto mb-3 h-1.5 w-12 rounded-full bg-zinc-700/80" />
 

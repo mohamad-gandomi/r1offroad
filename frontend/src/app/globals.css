@@ -26,6 +26,7 @@
     --input: 214.3 31.8% 91.4%;
     --ring: 25 95% 53%;
     --radius: 0.85rem;
+    --kb-offset: 0px;
   }
 }
 
@@ -38,11 +39,22 @@
     text-align: right;
     font-feature-settings: "cv02", "cv03", "cv04", "cv11";
     -webkit-tap-highlight-color: transparent;
+    scroll-padding-top: 1.5rem;
+    scroll-padding-bottom: calc(6.5rem + var(--kb-offset, 0px));
   }
   body {
     @apply bg-background text-foreground font-sans antialiased selection:bg-brand-orange selection:text-white;
     min-height: 100dvh;
     overflow-x: hidden;
+  }
+  input,
+  textarea,
+  select {
+    scroll-margin-top: 1.5rem;
+    scroll-margin-bottom: calc(6.5rem + var(--kb-offset, 0px));
+  }
+  html[data-keyboard-open="true"] body {
+    padding-bottom: var(--kb-offset, 0px);
   }
 }
 
